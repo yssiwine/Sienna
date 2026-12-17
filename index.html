@@ -1,0 +1,2339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sienna – FEM/BEM acoustics</title>
+<meta name="claude:search" content="A desktop-style acoustic simulation program that runs in the browser. You define a project, a 2D or 3D geometry, the fluid or porous material, boundary conditions and sources, then run frequency response, eigenfrequency or time-domain calculations with the finite element method, or exterior radiation and scattering with the boundary element method. Results show response curves at result points and coloured pressure fields. It looks like a classic Windows engineering tool with an icon column on the left and matplotlib-style plots.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f0f0f0,#262729);--panel:light-dark(#f0f0f0,#2d2f32);--line:light-dark(#cfcfcf,#45484d);--ink:light-dark(#111,#e8e8e8);--mute:light-dark(#555,#a8abb0);
+--in:light-dark(#fff,#1d1f22);--inb:light-dark(#a9a9a9,#5a5e64);--ro:light-dark(#e6e6e6,#34373b);--nav:light-dark(#fff,#1f2124);--sel:light-dark(#cde8f8,#20465e);
+--btn:light-dark(#22b2e6,#1d9fd0);--btnh:light-dark(#1597c8,#28b4e8);--dis:light-dark(#d9d9d9,#3d4044);--fig:light-dark(#fff,#1f2124);--face:light-dark(#efefef,#2a2c30);--grid:light-dark(#b4b4b4,#4c5056);--axis:light-dark(#000,#cfd2d6);--ok:light-dark(#1a8f1a,#5fd35f);--busy:light-dark(#d35400,#ff9b52)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:13px/1.35 "Segoe UI",Tahoma,"DejaVu Sans",Arial,sans-serif;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+#app{display:flex;flex-direction:column;height:100vh}
+.title{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--nav);border-bottom:1px solid var(--line)}
+.title b{font-weight:400}
+.menu{display:flex;gap:2px;padding:2px 6px;background:var(--nav);border-bottom:1px solid var(--line);position:relative;z-index:20}
+.menu>div{position:relative}
+.menu>div>button{background:none;border:0;padding:4px 9px;cursor:pointer}
+.menu>div>button:hover,.menu>div.open>button{background:var(--sel)}
+.drop{display:none;position:absolute;top:100%;left:0;background:var(--nav);border:1px solid var(--line);box-shadow:0 4px 14px #0003;min-width:250px;padding:4px 0}
+.menu>div.open .drop{display:block}
+.drop button{display:block;width:100%;text-align:left;background:none;border:0;padding:6px 16px;cursor:pointer}
+.drop button:hover{background:var(--sel)}
+.drop hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.drop .h{padding:4px 16px;color:var(--mute);font-size:12px}
+main{flex:1;display:flex;gap:6px;padding:6px;min-height:0}
+nav{width:86px;flex:none;background:var(--nav);border:1px solid var(--line);display:flex;flex-direction:column;padding:4px 2px;gap:2px;overflow:auto}
+nav button{border:1px solid transparent;background:none;padding:4px 0 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:700;font-size:12.5px}
+nav button svg{width:58px;height:54px}
+nav button:hover{background:light-dark(#eef7fd,#26343e)}
+nav button[aria-current=true]{background:var(--sel);border-color:light-dark(#9fd3f0,#2f6a8c)}
+.pages{flex:1;min-width:0;min-height:0;display:flex}
+.page{flex:1;display:none;gap:6px;min-height:0}
+.page.on{display:flex}
+.col{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:auto}
+.left{width:360px;flex:none}
+.right{flex:1}
+fieldset{border:1px solid var(--line);margin:0;padding:6px 8px 8px;background:var(--panel);min-width:0}
+legend{font-weight:700;padding:0 4px;margin-left:-4px}
+.grow{flex:1;display:flex;flex-direction:column;min-height:0}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 128px 46px;align-items:center;gap:4px;margin:3px 0}
+.row.w{grid-template-columns:minmax(0,1fr) minmax(174px,1.6fr)}
+.row>span:last-child{color:var(--mute);font-size:12px}
+.row.bb>label{font-weight:700}
+.sep{border-top:1px solid var(--line);margin:6px 0}
+input[type=number],input[type=text],input[type=date],select,textarea{width:100%;background:var(--in);border:1px solid var(--inb);border-radius:0;padding:2px 5px;height:24px;text-align:left}
+input[type=number]{text-align:right}
+textarea{height:auto;resize:vertical}
+input[readonly]{background:var(--ro);border-color:var(--line)}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--btn);outline-offset:1px}
+.btns{display:flex;gap:4px;margin-top:6px}
+.btns>*{flex:1}
+.b{background:var(--btn);color:#fff;border:1px solid transparent;font-weight:700;height:28px;cursor:pointer;padding:0 10px}
+.b:hover{background:var(--btnh)}
+.b:disabled{background:var(--dis);color:light-dark(#8a8a8a,#80848a);cursor:default}
+.b.on{background:light-dark(#0a6f96,#0f7fae);box-shadow:inset 0 2px 4px #0004}
+.list{background:var(--in);border:1px solid var(--inb);overflow:auto;min-height:90px;padding:2px 0}
+.list label,.list .it{display:flex;align-items:center;gap:6px;padding:2px 6px;cursor:pointer;white-space:nowrap}
+.list .it.sel{background:var(--sel)}
+.chip{width:12px;height:12px;flex:none;border:1px solid #0005}
+.small{font-size:12px;color:var(--mute)}
+.tb{display:flex;gap:2px;align-items:center;margin-bottom:4px;flex-wrap:wrap}
+.tb button{width:32px;height:30px;border:1px solid transparent;background:none;cursor:pointer;padding:3px;display:grid;place-items:center}
+.tb button:hover{border-color:var(--line);background:var(--nav)}
+.tb button.on{border-color:var(--inb);background:var(--sel)}
+.tb svg{width:22px;height:22px}
+.tb .rd{margin-left:auto;font-size:12px;color:var(--mute);font-variant-numeric:tabular-nums;padding-right:4px}
+.canvas{flex:1;position:relative;min-height:260px;background:var(--fig);border:1px solid var(--line)}
+.canvas canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+.hint{position:absolute;left:8px;bottom:6px;font-size:12px;color:var(--mute);pointer-events:none}
+table.t{border-collapse:collapse;width:100%;background:var(--in);border:1px solid var(--inb)}
+table.t th{font-weight:400;color:var(--mute);text-align:left;padding:2px 4px;border-bottom:1px solid var(--line);font-size:12px}
+table.t td{padding:1px 2px}
+table.t input{height:22px;border-color:transparent;background:transparent}
+table.t input:hover,table.t input:focus{border-color:var(--inb);background:var(--in)}
+.x{border:0;background:none;cursor:pointer;color:var(--mute);width:24px;height:22px;font-size:15px}
+.x:hover{color:#c0392b}
+.status{display:flex;gap:16px;align-items:center;padding:3px 12px;background:var(--bg);border-top:1px solid var(--line);font-size:12px}
+.status .r{margin-left:auto}
+#solverState{font-weight:700;color:var(--ok)}
+#solverState.busy{color:var(--busy)}
+.bar{height:16px;border:1px solid var(--inb);background:var(--in);position:relative}
+.bar i{position:absolute;inset:0 auto 0 0;background:var(--btn);width:0}
+.bar span{position:absolute;inset:0;text-align:center;font-size:11px;line-height:14px}
+.log{font:12px/1.4 Consolas,"DejaVu Sans Mono",monospace;background:var(--in);border:1px solid var(--inb);padding:4px 6px;height:110px;overflow:auto;white-space:pre-wrap}
+.note{font-size:12px;color:var(--mute);margin:4px 0 0}
+.warn{color:light-dark(#b03a00,#ff9b52)}
+.chk{display:flex;align-items:center;gap:6px;margin:3px 0}
+input[type=checkbox]{width:15px;height:15px;margin:0}
+input[type=range]{width:100%}
+[hidden]{display:none!important}
+.modal{position:fixed;inset:0;background:#0006;display:grid;place-items:center;z-index:50;padding:16px}
+.modal>div{background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 40px #0006;width:min(720px,100%);max-height:90vh;display:flex;flex-direction:column}
+.modal h3{margin:0;padding:8px 12px;font-size:14px;background:var(--nav);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal .mb{padding:12px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.modal img{max-width:100%;border:1px solid var(--line)}
+.modal p{margin:0}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+@media (max-width:900px){
+ body{overflow:auto}#app{height:auto;min-height:100vh}
+ main{flex-direction:column}
+ nav{width:auto;flex-direction:row;overflow-x:auto}
+ nav button{flex:1;min-width:64px}nav button svg{width:40px;height:36px}
+ .page.on{flex-direction:column}
+ .left{width:auto}
+ .col{overflow:visible}
+ .canvas{min-height:380px}
+ input[type=number],input[type=text],select{font-size:16px;height:30px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<div class="title"><svg width="18" height="18" viewBox="0 0 20 20"><path d="M2 14c3-8 5 6 8-2s5 6 8-2" fill="none" stroke="#e8463c" stroke-width="2.2"/><path d="M2 10c3-6 5 4 8-1s5 4 8-1" fill="none" stroke="#22b2e6" stroke-width="2"/></svg><b id="wintitle">Project – Sienna</b></div>
+<div class="menu" id="menu">
+ <div><button data-m="file">File</button><div class="drop">
+  <button id="mNew">New project</button>
+  <button id="mOpen">Open project…</button>
+  <button id="mSave">Save project…</button>
+  <hr><div class="h">Examples</div><div id="exList"></div>
+ </div></div>
+ <div><button data-m="tools">Tools</button><div class="drop">
+  <button id="mRemesh">Regenerate mesh</button>
+  <button id="mClear">Remove all calculations</button>
+  <button id="mInfo">Model summary</button>
+ </div></div>
+ <div><button data-m="help">Help</button><div class="drop">
+  <button id="mGuide">Quick guide</button>
+  <button id="mAbout">About Sienna</button>
+ </div></div>
+</div>
+<main>
+<nav id="nav">
+ <button data-p="project" aria-current="true"><svg viewBox="0 0 64 60"><defs><linearGradient id="gf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd8ff"/><stop offset="1" stop-color="#0a8fd6"/></linearGradient></defs><path d="M6 12h18l5 5h29v34H6z" fill="#0b78b8"/><path d="M4 22h56l-3 31H7z" fill="url(#gf)"/><path d="M4 22h56l-.6 6H4.6z" fill="#fff6"/><rect x="38" y="30" width="10" height="5" rx="1" fill="#e8463c"/></svg>Project</button>
+ <button data-p="geometry"><svg viewBox="0 0 64 60"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a5e3ff"/><stop offset="1" stop-color="#1580c4"/></linearGradient></defs><path d="M32 6l24 12v26L32 56 8 44V18z" fill="url(#gg)"/><path d="M32 6l24 12-24 12L8 18z" fill="#d8f2ff"/><path d="M32 30v26M8 18l24 12 24-12M20 12l24 12v26M44 12 20 24v26M8 31l24 12 24-12" fill="none" stroke="#0b5d91" stroke-width="1.4"/></svg>Geometry</button>
+ <button data-p="materials"><svg viewBox="0 0 64 60"><path d="M6 40l26 12 26-12-26-11z" fill="#6c7a89"/><path d="M6 40v5l26 12v-5z" fill="#4a5663"/><path d="M58 40v5L32 57v-5z" fill="#3a444f"/><path d="M6 27l26 12 26-12-26-11z" fill="#f2a33a"/><path d="M6 27v6l26 12v-6zM58 27v6L32 45v-6z" fill="#c97a14"/><g fill="#fff8"><circle cx="22" cy="27" r="1.6"/><circle cx="32" cy="24" r="1.6"/><circle cx="40" cy="29" r="1.6"/><circle cx="30" cy="31" r="1.6"/></g><path d="M6 14l26 12 26-12L32 3z" fill="#4fc3f7"/><path d="M6 14v6l26 12v-6zM58 14v6L32 32v-6z" fill="#0b8fd0"/></svg>Materials</button>
+ <button data-p="boundaries"><svg viewBox="0 0 64 60"><rect x="38" y="4" width="20" height="52" fill="#8d99a6"/><g stroke="#5d6873" stroke-width="1.5"><path d="M38 14h20M38 24h20M38 34h20M38 44h20M48 4v10M44 14v10M52 24v10M44 34v10M50 44v12"/></g><path d="M4 18h24" stroke="#e8463c" stroke-width="5"/><path d="M26 10l10 8-10 8z" fill="#e8463c"/><path d="M4 42h20" stroke="#22b2e6" stroke-width="5"/><path d="M12 34L2 42l10 8z" fill="#22b2e6"/></svg>Boundaries</button>
+ <button data-p="calc"><svg viewBox="0 0 64 60"><defs><linearGradient id="gm" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a4654"/><stop offset="1" stop-color="#131a22"/></linearGradient></defs><rect x="4" y="6" width="56" height="38" rx="3" fill="#1f8fd0"/><rect x="8" y="10" width="48" height="30" fill="url(#gm)"/><path d="M8 32c5-14 8-2 12-10s6 14 10 4 6-16 10-8 6 10 8 4 6-6 8-6" fill="none" stroke="#ff4d3d" stroke-width="2"/><path d="M8 20h48M8 30h48M20 10v30M32 10v30M44 10v30" stroke="#ffffff22"/><path d="M24 44h16l3 8H21z" fill="#1576ad"/><rect x="16" y="52" width="32" height="4" rx="1" fill="#0f5f8c"/></svg>Calculate</button>
+ <button data-p="results"><svg viewBox="0 0 64 60"><defs><linearGradient id="gb" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2b7bd6"/><stop offset=".5" stop-color="#9fd0ff"/><stop offset="1" stop-color="#1959a8"/></linearGradient><linearGradient id="gr" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c8202a"/><stop offset=".5" stop-color="#ff8a8f"/><stop offset="1" stop-color="#9e1219"/></linearGradient></defs><path d="M4 52l14 6h44l-14-6z" fill="#9aa3ad"/><rect x="10" y="24" width="8" height="30" fill="url(#gb)"/><rect x="20" y="8" width="8" height="46" fill="url(#gb)"/><rect x="30" y="18" width="8" height="36" fill="url(#gr)"/><rect x="40" y="30" width="8" height="24" fill="url(#gb)"/><rect x="50" y="38" width="8" height="16" fill="url(#gr)"/></svg>Results</button>
+</nav>
+<div class="pages">
+
+<!-- PROJECT -->
+<section class="page on" id="p-project">
+ <div class="col left" style="width:430px">
+  <fieldset class="grow"><legend>Project information</legend>
+   <div class="row w"><label for="i_name">Project name:</label><input id="i_name" type="text" data-bind="info.name"></div>
+   <div class="row w"><label for="i_eng">Engineer:</label><input id="i_eng" type="text" data-bind="info.engineer"></div>
+   <div class="row w"><label for="i_cli">Client / location:</label><input id="i_cli" type="text" data-bind="info.location"></div>
+   <div class="row w"><label for="i_date">Date:</label><input id="i_date" type="date" data-bind="info.date"></div>
+   <label for="i_com" style="margin-top:4px">Project comment:</label>
+   <textarea id="i_com" data-bind="info.comment" style="flex:1;min-height:120px"></textarea>
+  </fieldset>
+  <fieldset><legend>Model</legend>
+   <div class="row w"><label>Dimension:</label><input id="pm_dim" readonly></div>
+   <div class="row w"><label>Problem type:</label><input id="pm_dom" readonly></div>
+   <div class="row w"><label>Material:</label><input id="pm_mat" readonly></div>
+   <div class="row w"><label>Mesh:</label><input id="pm_mesh" readonly></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Calculation overview</legend>
+   <div class="list" id="projStudies" style="flex:1"></div>
+   <div class="btns" style="justify-content:flex-end"><button class="b" id="pOpen" style="flex:none;width:120px">Import</button><button class="b" id="pView" style="flex:none;width:120px">View</button><button class="b" id="pRemove" style="flex:none;width:120px">Remove</button></div>
+  </fieldset>
+  <fieldset><legend>Solver information</legend>
+   <div class="row w"><label>Version:</label><input readonly value="Sienna 1.0 (browser)"></div>
+   <div class="row w"><label>FEM:</label><input readonly value="Linear triangles (2D) / tetrahedra (3D), sparse LDLᵀ"></div>
+   <div class="row w"><label>BEM:</label><input readonly value="Constant elements, collocation, CHIEF points"></div>
+   <div class="row w"><label>Time convention:</label><input readonly value="e^{+iωt}, pressure in Pa (peak)"></div>
+  </fieldset>
+ </div>
+</section>
+
+<!-- GEOMETRY -->
+<section class="page" id="p-geometry">
+ <div class="col left">
+  <fieldset><legend>Settings</legend>
+   <div class="row w bb"><label for="g_dim">Dimension:</label><select id="g_dim" data-bind="geo.dim" data-num="1"><option value="2">2D (plane)</option><option value="3">3D (extruded)</option></select></div>
+   <div class="row w bb"><label for="g_dom">Problem type:</label><select id="g_dom" data-bind="geo.domain"><option value="interior">Interior – fluid inside shape (FEM)</option><option value="exterior">Exterior – body in free field (BEM)</option></select></div>
+   <div class="row w"><label for="g_shape">Shape:</label><select id="g_shape" data-bind="geo.shape"><option value="rect">Rectangle / box</option><option value="circle">Circle / cylinder</option><option value="lshape">L-shape</option><option value="polygon">Polygon (vertices)</option></select></div>
+   <div class="sep"></div>
+   <div data-show="S.geo.shape==='rect'||S.geo.shape==='lshape'">
+    <div class="row"><label for="g_lx">Length Lx:</label><input id="g_lx" type="number" step="any" min="0" data-bind="geo.Lx"><span>[m]</span></div>
+    <div class="row"><label for="g_ly">Width Ly:</label><input id="g_ly" type="number" step="any" min="0" data-bind="geo.Ly"><span>[m]</span></div>
+   </div>
+   <div data-show="S.geo.shape==='lshape'">
+    <div class="row"><label for="g_cx">Cut-out in x:</label><input id="g_cx" type="number" step="any" min="0" data-bind="geo.cx"><span>[m]</span></div>
+    <div class="row"><label for="g_cy">Cut-out in y:</label><input id="g_cy" type="number" step="any" min="0" data-bind="geo.cy"><span>[m]</span></div>
+   </div>
+   <div data-show="S.geo.shape==='circle'">
+    <div class="row"><label for="g_r">Radius R (centre at 0,0):</label><input id="g_r" type="number" step="any" min="0" data-bind="geo.R"><span>[m]</span></div>
+   </div>
+   <div data-show="S.geo.shape==='polygon'">
+    <label for="g_poly">Vertices x, y (one per line, counter-clockwise):</label>
+    <textarea id="g_poly" rows="6" data-bind="geo.poly" spellcheck="false" style="font-family:Consolas,monospace"></textarea>
+   </div>
+   <div data-show="S.geo.dim==3">
+    <div class="row"><label for="g_h3">Height H (extrusion in z):</label><input id="g_h3" type="number" step="any" min="0" data-bind="geo.H"><span>[m]</span></div>
+   </div>
+   <div data-show="S.geo.domain==='interior'">
+    <div class="sep"></div>
+    <label class="chk"><input type="checkbox" id="g_hole" data-bind="geo.hole.on"> Circular obstacle (hole) in the domain</label>
+    <div data-show="S.geo.hole.on">
+     <div class="row"><label for="g_hx">Centre x:</label><input id="g_hx" type="number" step="any" data-bind="geo.hole.cx"><span>[m]</span></div>
+     <div class="row"><label for="g_hy">Centre y:</label><input id="g_hy" type="number" step="any" data-bind="geo.hole.cy"><span>[m]</span></div>
+     <div class="row"><label for="g_hr">Radius:</label><input id="g_hr" type="number" step="any" min="0" data-bind="geo.hole.r"><span>[m]</span></div>
+    </div>
+   </div>
+  </fieldset>
+  <fieldset><legend>Mesh</legend>
+   <div class="row bb"><label for="g_h">Element size h:</label><input id="g_h" type="number" step="any" min="0" data-bind="geo.h"><span>[m]</span></div>
+   <div class="row"><label>Nodes:</label><input id="ms_n" readonly><span>[-]</span></div>
+   <div class="row"><label id="ms_el">Elements:</label><input id="ms_e" readonly><span>[-]</span></div>
+   <div class="row"><label>Boundary elements:</label><input id="ms_b" readonly><span>[-]</span></div>
+   <div class="row bb"><label>Max. frequency (6 el./λ):</label><input id="ms_f" readonly><span>[Hz]</span></div>
+   <p class="note" id="ms_note"></p>
+   <div class="btns"><button class="b" id="gMesh">Mesh</button></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Geometry and mesh</legend>
+   <div class="tb" id="tbGeo"></div>
+   <div class="canvas" id="cvGeo"><canvas></canvas><div class="hint" id="hintGeo"></div></div>
+  </fieldset>
+ </div>
+</section>
+
+<!-- MATERIALS -->
+<section class="page" id="p-materials">
+ <div class="col left">
+  <fieldset><legend>Fluid material</legend>
+   <div class="row w bb"><label for="m_type">Material model:</label><select id="m_type" data-bind="mat.type"><option value="air">Air (from temperature and pressure)</option><option value="fluid">Fluid (density, speed of sound, loss)</option><option value="porous">Porous absorber (Miki model)</option></select></div>
+   <div class="row w"><label for="m_name">Name:</label><input id="m_name" type="text" data-bind="mat.name"></div>
+   <div class="sep"></div>
+   <div data-show="S.mat.type!=='fluid'">
+    <div class="row"><label for="m_T">Temperature:</label><input id="m_T" type="number" step="any" data-bind="mat.T"><span>[°C]</span></div>
+    <div class="row"><label for="m_p0">Atmospheric pressure:</label><input id="m_p0" type="number" step="any" data-bind="mat.p0"><span>[Pa]</span></div>
+   </div>
+   <div data-show="S.mat.type==='fluid'">
+    <div class="row"><label for="m_rho">Density ρ:</label><input id="m_rho" type="number" step="any" data-bind="mat.rho"><span>[kg/m³]</span></div>
+    <div class="row"><label for="m_c">Speed of sound c:</label><input id="m_c" type="number" step="any" data-bind="mat.c"><span>[m/s]</span></div>
+    <div class="row"><label for="m_eta">Loss factor η:</label><input id="m_eta" type="number" step="any" min="0" data-bind="mat.eta"><span>[-]</span></div>
+   </div>
+   <div data-show="S.mat.type==='porous'">
+    <div class="row"><label for="m_sig">Flow resistivity σ:</label><input id="m_sig" type="number" step="any" min="0" data-bind="mat.sigma"><span>[Pa·s/m²]</span></div>
+    <div class="row"><label for="m_d">Preview layer thickness:</label><input id="m_d" type="number" step="any" min="0" data-bind="mat.d"><span>[m]</span></div>
+   </div>
+   <div class="sep"></div>
+   <div class="row bb"><label>Density ρ₀:</label><input id="m_orho" readonly><span>[kg/m³]</span></div>
+   <div class="row bb"><label>Speed of sound c₀:</label><input id="m_oc" readonly><span>[m/s]</span></div>
+   <div class="row bb"><label>Impedance ρ₀c₀:</label><input id="m_oz" readonly><span>[Pa·s/m]</span></div>
+   <p class="note" id="m_note"></p>
+  </fieldset>
+  <fieldset><legend>Library</legend>
+   <div class="list" id="matLib" style="min-height:0"></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Material properties</legend>
+   <div class="tb" id="tbMat"></div>
+   <div class="canvas" id="cvMat"><canvas></canvas></div>
+  </fieldset>
+ </div>
+</section>
+
+<!-- BOUNDARIES -->
+<section class="page" id="p-boundaries">
+ <div class="col left">
+  <fieldset><legend>Boundary selection</legend>
+   <div class="list" id="bcList" style="max-height:200px"></div>
+   <p class="note">Click a boundary in the list or in the view.</p>
+  </fieldset>
+  <fieldset><legend>Boundary condition</legend>
+   <div class="row w bb"><label>Boundary:</label><input id="bc_name" readonly></div>
+   <div class="row w"><label for="bc_type">Type:</label><select id="bc_type" data-bc="type">
+    <option value="rigid">Rigid (sound hard)</option><option value="velocity">Normal velocity</option><option value="pressure">Pressure</option>
+    <option value="impedance">Impedance</option><option value="absorption">Absorption coefficient</option><option value="radiation">Radiation (ρc)</option></select></div>
+   <div data-bcshow="velocity"><div class="row"><label for="bc_vn">Normal velocity vₙ (into fluid):</label><input id="bc_vn" type="number" step="any" data-bc="vn"><span>[m/s]</span></div>
+    <div class="row"><label for="bc_ph">Phase:</label><input id="bc_ph" type="number" step="any" data-bc="phase"><span>[°]</span></div></div>
+   <div data-bcshow="pressure"><div class="row"><label for="bc_p">Pressure amplitude:</label><input id="bc_p" type="number" step="any" data-bc="p"><span>[Pa]</span></div>
+    <div class="row"><label for="bc_pph">Phase:</label><input id="bc_pph" type="number" step="any" data-bc="phase"><span>[°]</span></div></div>
+   <div data-bcshow="impedance"><div class="row"><label for="bc_zr">Impedance, real part:</label><input id="bc_zr" type="number" step="any" data-bc="zr"><span>[Pa·s/m]</span></div>
+    <div class="row"><label for="bc_zi">Impedance, imaginary part:</label><input id="bc_zi" type="number" step="any" data-bc="zi"><span>[Pa·s/m]</span></div></div>
+   <div data-bcshow="absorption"><div class="row"><label for="bc_a">Absorption coefficient α:</label><input id="bc_a" type="number" step="any" min="0" max="1" data-bc="alpha"><span>[-]</span></div>
+    <p class="note">Converted to a real normal-incidence impedance Z = ρc(1+√(1−α))/(1−√(1−α)).</p></div>
+   <div data-bcshow="radiation"><p class="note">Plane-wave absorbing boundary, Z = ρc of the fluid.</p></div>
+  </fieldset>
+  <fieldset><legend>Sources</legend>
+   <table class="t" id="srcTable"></table>
+   <div class="btns"><button class="b" id="addSrc">Add point source</button></div>
+   <p class="note" id="srcNote"></p>
+  </fieldset>
+  <fieldset data-show="S.geo.domain==='exterior'"><legend>Incident plane wave</legend>
+   <label class="chk"><input type="checkbox" id="inc_on" data-bind="inc.on"> Include incident plane wave</label>
+   <div class="row"><label for="inc_a">Amplitude:</label><input id="inc_a" type="number" step="any" data-bind="inc.A"><span>[Pa]</span></div>
+   <div class="row"><label for="inc_phi">Direction angle φ (from x-axis):</label><input id="inc_phi" type="number" step="any" data-bind="inc.phi"><span>[°]</span></div>
+   <div class="row" data-show="S.geo.dim==3"><label for="inc_th">Elevation θ:</label><input id="inc_th" type="number" step="any" data-bind="inc.theta"><span>[°]</span></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Boundaries and sources</legend>
+   <div class="tb" id="tbBc"></div>
+   <div class="canvas" id="cvBc"><canvas></canvas><div class="hint" id="hintBc"></div></div>
+  </fieldset>
+ </div>
+</section>
+
+<!-- CALCULATION -->
+<section class="page" id="p-calc">
+ <div class="col left">
+  <fieldset><legend>Settings</legend>
+   <div class="row w bb"><label>Method:</label><input id="c_method" readonly></div>
+   <label class="chk"><input type="checkbox" id="c_frf" data-bind="run.frf"> <b>Frequency response</b></label>
+   <div data-show="S.run.frf">
+    <div class="row"><label for="c_f0">Start frequency:</label><input id="c_f0" type="number" step="any" min="0" data-bind="frf.f0"><span>[Hz]</span></div>
+    <div class="row"><label for="c_f1">End frequency:</label><input id="c_f1" type="number" step="any" min="0" data-bind="frf.f1"><span>[Hz]</span></div>
+    <div class="row"><label for="c_sp">Spacing:</label><select id="c_sp" data-bind="frf.spacing"><option value="lin">Linear</option><option value="log">Logarithmic</option><option value="third">1/3-octave centres</option></select><span></span></div>
+    <div class="row" data-show="S.frf.spacing!=='third'"><label for="c_n">Number of frequencies:</label><input id="c_n" type="number" step="1" min="1" data-bind="frf.n"><span>[-]</span></div>
+    <div class="row bb"><label>Frequency resolution:</label><input id="c_df" readonly><span>[Hz]</span></div>
+    <label class="chk"><input type="checkbox" id="c_fld" data-bind="frf.field"> Store pressure fields (for field plots)</label>
+   </div>
+   <div class="sep"></div>
+   <label class="chk"><input type="checkbox" id="c_eig" data-bind="run.eig"> <b>Eigenfrequencies</b></label>
+   <div data-show="S.run.eig">
+    <div class="row"><label for="c_ne">Number of modes:</label><input id="c_ne" type="number" step="1" min="1" data-bind="eig.n"><span>[-]</span></div>
+    <div class="row"><label for="c_fs">Search from frequency:</label><input id="c_fs" type="number" step="any" min="0" data-bind="eig.fs"><span>[Hz]</span></div>
+   </div>
+   <div class="sep"></div>
+   <label class="chk"><input type="checkbox" id="c_time" data-bind="run.time"> <b>Time domain</b></label>
+   <div data-show="S.run.time">
+    <div class="row"><label for="c_sig">Source signal:</label><select id="c_sig" data-bind="time.signal.type"><option value="burst">Tone burst (Hann)</option><option value="gauss">Gaussian pulse</option><option value="ricker">Ricker wavelet</option><option value="sine">Continuous sine</option></select><span></span></div>
+    <div class="row"><label for="c_sf">Signal frequency:</label><input id="c_sf" type="number" step="any" min="0" data-bind="time.signal.f0"><span>[Hz]</span></div>
+    <div class="row" data-show="S.time.signal.type==='burst'"><label for="c_cy">Number of cycles:</label><input id="c_cy" type="number" step="any" min="0" data-bind="time.signal.cycles"><span>[-]</span></div>
+    <div class="row"><label for="c_te">End time:</label><input id="c_te" type="number" step="any" min="0" data-bind="time.tend"><span>[s]</span></div>
+    <div class="row"><label for="c_dt">Time step (0 = automatic):</label><input id="c_dt" type="number" step="any" min="0" data-bind="time.dt"><span>[s]</span></div>
+    <div class="row bb"><label>Steps / time step used:</label><input id="c_nst" readonly><span></span></div>
+    <div class="row"><label for="c_sn">Stored snapshots:</label><input id="c_sn" type="number" step="1" min="2" data-bind="time.snaps"><span>[-]</span></div>
+   </div>
+   <p class="note" id="c_note"></p>
+  </fieldset>
+  <fieldset><legend>Result points</legend>
+   <table class="t" id="prTable"></table>
+   <div class="btns"><button class="b" id="addPr">Add result point</button></div>
+   <p class="note warn" id="prNote"></p>
+  </fieldset>
+  <fieldset><legend>Calculate</legend>
+   <div class="row w bb"><label>Degrees of freedom:</label><input id="c_dof" readonly></div>
+   <div class="bar" style="margin:6px 0"><i id="pbar"></i><span id="ptext">Idle</span></div>
+   <div class="btns"><button class="b" id="cStop" disabled>Stop</button><button class="b" id="cRun">Calculate</button></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Results</legend>
+   <div class="tb" id="tbCalc"></div>
+   <div class="canvas" id="cvCalc"><canvas></canvas></div>
+   <div class="log" id="log" style="margin-top:6px"></div>
+  </fieldset>
+ </div>
+</section>
+
+<!-- RESULTS -->
+<section class="page" id="p-results">
+ <div class="col left">
+  <fieldset class="grow" style="min-height:220px"><legend>Calculation selection</legend>
+   <label class="chk"><input type="checkbox" id="selAll"> Select all</label>
+   <div class="list" id="resList" style="flex:1"></div>
+   <div class="btns"><button class="b" id="rRename">Rename</button><button class="b" id="rCopy">Copy data</button><button class="b" id="rRemove">Remove</button></div>
+  </fieldset>
+  <fieldset><legend>Export/Plot</legend>
+   <div class="row w"><label for="r_view">Plot:</label><select id="r_view" data-bind="ui.res.view"><option value="resp">Response at result points</option><option value="field">Pressure field / mode shape</option></select></div>
+   <div class="row w"><label for="r_q">Quantity:</label><select id="r_q" data-bind="ui.res.q"><option value="spl">Sound pressure level [dB]</option><option value="abs">Pressure amplitude |p| [Pa]</option><option value="re">Instantaneous pressure Re(p) [Pa]</option><option value="phase">Phase [°]</option></select></div>
+   <div data-show="S.ui.res.view==='resp'">
+    <div class="row w"><label for="r_band">Frequency band:</label><select id="r_band" data-bind="ui.res.band"><option value="narrow">Narrow band</option><option value="third">1/3 octave</option><option value="oct">Octave</option></select></div>
+    <div class="row w"><label for="r_w">Weighting:</label><select id="r_w" data-bind="ui.res.wt"><option value="Z">Z (none)</option><option value="A">A-weighting</option><option value="C">C-weighting</option></select></div>
+   </div>
+   <div data-show="S.ui.res.view==='field'">
+    <div class="row w"><label for="r_idx" id="r_idxl">Frequency:</label><select id="r_idx"></select></div>
+    <div id="r_tw" hidden><label for="r_t" class="small" id="r_tl">Time</label><input type="range" id="r_t" min="0" max="1" value="0"></div>
+    <div class="row w"><label for="r_cm">Colour map:</label><select id="r_cm" data-bind="ui.res.cmap"><option value="auto">Automatic</option><option value="viridis">Viridis</option><option value="jet">Jet</option><option value="coolwarm">Cool–warm</option><option value="grey">Grey</option></select></div>
+    <div class="row w" id="r_dispw"><label for="r_disp">3D display:</label><select id="r_disp" data-bind="ui.res.disp"><option value="surface">Walls (cut-away)</option><option value="section">Horizontal section + walls</option></select></div>
+    <div id="r_layw"><label for="r_lay" class="small">Section height</label><input type="range" id="r_lay" min="0" max="1" step="0.01" data-bind="ui.res.layer" data-num="1"></div>
+    <label class="chk"><input type="checkbox" id="r_anim" data-bind="ui.res.anim"> Animate</label>
+   </div>
+   <div class="btns"><button class="b" id="rExport">Export</button><button class="b" id="rHold">Hold on</button><button class="b" id="rPlot">Plot</button></div>
+  </fieldset>
+ </div>
+ <div class="col right">
+  <fieldset class="grow"><legend>Results</legend>
+   <div class="tb" id="tbRes"></div>
+   <div class="canvas" id="cvRes"><canvas></canvas><div class="hint" id="hintRes"></div></div>
+  </fieldset>
+ </div>
+</section>
+</div>
+</main>
+<div class="status"><span id="stMesh"></span><span class="r">Solver status: <span id="solverState">idle</span></span></div>
+</div>
+<div class="modal" id="modal" hidden><div><h3><span id="mTitle"></span><button class="x" id="mClose" aria-label="Close">✕</button></h3><div class="mb" id="mBody"></div></div></div>
+<input type="file" id="fileIn" accept=".json,application/json" hidden>
+
+<script id="core">
+"use strict";
+/* Sienna solver core: meshing, FEM and BEM for linear acoustics.
+   Time convention e^{+iωt}. Runs both in the page and in the solver worker. */
+var Core = (function () {
+  const TAU = 2 * Math.PI;
+
+  /* ---------------- Bessel functions (Numerical Recipes approximations) ---------------- */
+  function J0(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) {
+      const y = x * x;
+      return (57568490574.0 + y * (-13362590354.0 + y * (651619640.7 + y * (-11214424.18 + y * (77392.33017 + y * -184.9052456))))) /
+        (57568490411.0 + y * (1029532985.0 + y * (9494680.718 + y * (59272.64853 + y * (267.8532712 + y)))));
+    }
+    const z = 8 / ax, y = z * z, xx = ax - 0.785398164;
+    const a1 = 1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * (-0.2073370639e-5 + y * 0.2093887211e-6)));
+    const a2 = -0.1562499995e-1 + y * (0.1430488765e-3 + y * (-0.6911147651e-5 + y * (0.7621095161e-6 - y * 0.934935152e-7)));
+    return Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+  }
+  function J1(x) {
+    const ax = Math.abs(x);
+    if (ax < 8) {
+      const y = x * x;
+      return x * (72362614232.0 + y * (-7895059235.0 + y * (242396853.1 + y * (-2972611.439 + y * (15704.48260 + y * -30.16036606))))) /
+        (144725228442.0 + y * (2300535178.0 + y * (18583304.74 + y * (99447.43394 + y * (376.9991397 + y)))));
+    }
+    const z = 8 / ax, y = z * z, xx = ax - 2.356194491;
+    const a1 = 1 + y * (0.183105e-2 + y * (-0.3516396496e-4 + y * (0.2457520174e-5 + y * -0.240337019e-6)));
+    const a2 = 0.04687499995 + y * (-0.2002690873e-3 + y * (0.8449199096e-5 + y * (-0.88228987e-6 + y * 0.105787412e-6)));
+    const r = Math.sqrt(0.636619772 / ax) * (Math.cos(xx) * a1 - z * Math.sin(xx) * a2);
+    return x < 0 ? -r : r;
+  }
+  function Y0(x) {
+    if (x < 8) {
+      const y = x * x;
+      return (-2957821389.0 + y * (7062834065.0 + y * (-512359803.6 + y * (10879881.29 + y * (-86327.92757 + y * 228.4622733))))) /
+        (40076544269.0 + y * (745249964.8 + y * (7189466.438 + y * (47447.26470 + y * (226.1030244 + y))))) + 0.636619772 * J0(x) * Math.log(x);
+    }
+    const z = 8 / x, y = z * z, xx = x - 0.785398164;
+    const a1 = 1 + y * (-0.1098628627e-2 + y * (0.2734510407e-4 + y * (-0.2073370639e-5 + y * 0.2093887211e-6)));
+    const a2 = -0.1562499995e-1 + y * (0.1430488765e-3 + y * (-0.6911147651e-5 + y * (0.7621095161e-6 + y * -0.934945152e-7)));
+    return Math.sqrt(0.636619772 / x) * (Math.sin(xx) * a1 + z * Math.cos(xx) * a2);
+  }
+  function Y1(x) {
+    if (x < 8) {
+      const y = x * x;
+      return x * (-0.4900604943e13 + y * (0.1275274390e13 + y * (-0.5153438139e11 + y * (0.7349264551e9 + y * (-0.4237922726e7 + y * 0.8511937935e4))))) /
+        (0.2499580570e14 + y * (0.4244419664e12 + y * (0.3733650367e10 + y * (0.2245904002e8 + y * (0.1020426050e6 + y * (0.3549632885e3 + y)))))) +
+        0.636619772 * (J1(x) * Math.log(x) - 1 / x);
+    }
+    const z = 8 / x, y = z * z, xx = x - 2.356194491;
+    const a1 = 1 + y * (0.183105e-2 + y * (-0.3516396496e-4 + y * (0.2457520174e-5 + y * -0.240337019e-6)));
+    const a2 = 0.04687499995 + y * (-0.2002690873e-3 + y * (0.8449199096e-5 + y * (-0.88228987e-6 + y * 0.105787412e-6)));
+    return Math.sqrt(0.636619772 / x) * (Math.sin(xx) * a1 + z * Math.cos(xx) * a2);
+  }
+
+  /* ---------------- complex helpers ---------------- */
+  const C = {
+    mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]],
+    div: (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; },
+    sqrt: (a) => { const r = Math.hypot(a[0], a[1]); let x = Math.sqrt((r + a[0]) / 2), y = Math.sqrt(Math.max(0, (r - a[0]) / 2)); if (a[1] < 0) y = -y; return [x, y]; },
+    abs: (a) => Math.hypot(a[0], a[1]),
+  };
+
+  /* ---------------- materials ---------------- */
+  // returns complex density and speed of sound at frequency f
+  function airProps(T, p0) {
+    const Tk = 273.15 + T;
+    return { rho: p0 / (287.058 * Tk), c: 331.3 * Math.sqrt(Tk / 273.15) };
+  }
+  function material(mat, f) {
+    let rho0, c0;
+    if (mat.type === "air" || mat.type === "porous") { const a = airProps(mat.T, mat.p0); rho0 = a.rho; c0 = a.c; }
+    else { rho0 = mat.rho; c0 = mat.c; }
+    if (mat.type === "porous") {
+      const X = Math.max(f, 1e-3) / mat.sigma; // Miki (1990) model, e^{+jωt}
+      const A = Math.pow(X, -0.632), B = Math.pow(X, -0.618);
+      const Zc = [rho0 * c0 * (1 + 0.0699 * A), -rho0 * c0 * 0.107 * A];
+      const w = TAU * Math.max(f, 1e-3);
+      const kc = [(w / c0) * (1 + 0.109 * B), -(w / c0) * 0.160 * B];
+      return { rho: C.div(C.mul(Zc, kc), [w, 0]), c: C.div([w, 0], kc), rho0, c0 };
+    }
+    const eta = mat.type === "air" ? 0 : (mat.eta || 0);
+    return { rho: [rho0, 0], c: C.mul([c0, 0], C.sqrt([1, eta])), rho0, c0 };
+  }
+  function refProps(mat) { const m = material(mat, 1000); return { rho: m.rho0, c: m.c0 }; }
+
+  /* ---------------- geometry outlines ---------------- */
+  function parsePoly(s) {
+    const pts = [];
+    String(s || "").split(/[;\n]+/).forEach((t) => {
+      const v = t.trim().split(/[\s,]+/).map(Number);
+      if (v.length >= 2 && isFinite(v[0]) && isFinite(v[1])) pts.push([v[0], v[1]]);
+    });
+    return pts;
+  }
+  function polyArea(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
+  function inPoly(x, y, p) {
+    let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const xi = p[i][0], yi = p[i][1], xj = p[j][0], yj = p[j][1];
+      if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy;
+    let t = L > 0 ? ((px - ax) * dx + (py - ay) * dy) / L : 0;
+    t = t < 0 ? 0 : t > 1 ? 1 : t;
+    return Math.hypot(ax + t * dx - px, ay + t * dy - py);
+  }
+  // Outline: loops of geometric edges, each edge with a boundary group name
+  function outline(geo) {
+    const d3 = geo.dim === 3, loops = [];
+    const ring = (pts, names) => { if (polyArea(pts) < 0) { pts = pts.slice().reverse(); names = names.slice(0, -1).reverse().concat(names.slice(-1)); } return { pts, names, curved: false }; };
+    if (geo.shape === "rect") {
+      const a = +geo.Lx, b = +geo.Ly;
+      loops.push({ pts: [[0, 0], [a, 0], [a, b], [0, b]], names: ["y = 0", "x = Lx", "y = Ly", "x = 0"], curved: false });
+    } else if (geo.shape === "circle") {
+      const R = +geo.R, n = Math.max(12, Math.ceil((TAU * R) / geo.h)), pts = [];
+      for (let i = 0; i < n; i++) pts.push([R * Math.cos((TAU * i) / n), R * Math.sin((TAU * i) / n)]);
+      loops.push({ pts, names: pts.map(() => (d3 ? "Mantle" : "Circle")), curved: true });
+    } else if (geo.shape === "lshape") {
+      const a = +geo.Lx, b = +geo.Ly, ca = +geo.cx, cb = +geo.cy;
+      const pts = [[0, 0], [a, 0], [a, b - cb], [a - ca, b - cb], [a - ca, b], [0, b]];
+      loops.push({ pts, names: pts.map((_, i) => "Edge " + (i + 1)), curved: false });
+    } else {
+      let pts = parsePoly(geo.poly);
+      if (pts.length < 3) pts = [[0, 0], [1, 0], [1, 1], [0, 1]];
+      const names = pts.map((_, i) => "Edge " + (i + 1));
+      loops.push(ring(pts, names));
+    }
+    if (geo.hole && geo.hole.on && geo.domain !== "exterior") {
+      const R = +geo.hole.r, n = Math.max(10, Math.ceil((TAU * R) / geo.h)), pts = [];
+      for (let i = 0; i < n; i++) pts.push([+geo.hole.cx + R * Math.cos((-TAU * i) / n), +geo.hole.cy + R * Math.sin((-TAU * i) / n)]);
+      loops.push({ pts, names: pts.map(() => "Hole"), curved: true, hole: true });
+    }
+    return loops;
+  }
+
+  /* ---------------- 2D Delaunay (Bowyer-Watson) ---------------- */
+  function delaunay(X, Y) {
+    const n = X.length;
+    let minx = Infinity, miny = Infinity, maxx = -Infinity, maxy = -Infinity;
+    for (let i = 0; i < n; i++) { minx = Math.min(minx, X[i]); maxx = Math.max(maxx, X[i]); miny = Math.min(miny, Y[i]); maxy = Math.max(maxy, Y[i]); }
+    const dm = Math.max(maxx - minx, maxy - miny) * 20, mx = (minx + maxx) / 2, my = (miny + maxy) / 2;
+    const PX = new Float64Array(n + 3), PY = new Float64Array(n + 3);
+    PX.set(X); PY.set(Y);
+    PX[n] = mx - dm; PY[n] = my - dm; PX[n + 1] = mx + dm; PY[n + 1] = my - dm; PX[n + 2] = mx; PY[n + 2] = my + dm;
+    let T = []; // {a,b,c,x,y,r}
+    const mk = (a, b, c) => {
+      const ax = PX[a], ay = PY[a], bx = PX[b], by = PY[b], cx = PX[c], cy = PY[c];
+      const d = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+      const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
+      const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / d, uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / d;
+      return { a, b, c, x: ux, y: uy, r: (ax - ux) ** 2 + (ay - uy) ** 2, ok: true };
+    };
+    T.push(mk(n, n + 1, n + 2));
+    // insert in a spatially coherent order (by grid cells, serpentine)
+    const order = Array.from({ length: n }, (_, i) => i);
+    const cell = Math.max(maxx - minx, maxy - miny) / Math.max(1, Math.sqrt(n) / 2);
+    order.sort((i, j) => {
+      const ri = Math.floor((Y[i] - miny) / cell), rj = Math.floor((Y[j] - miny) / cell);
+      if (ri !== rj) return ri - rj;
+      return ri % 2 ? X[j] - X[i] : X[i] - X[j];
+    });
+    for (let s = 0; s < n; s++) {
+      const p = order[s], x = PX[p], y = PY[p];
+      const edges = new Map();
+      const addE = (u, v) => { const k = u < v ? u * (n + 3) + v : v * (n + 3) + u; if (edges.has(k)) edges.delete(k); else edges.set(k, [u, v]); };
+      for (let t = 0; t < T.length; t++) {
+        const tr = T[t];
+        if (!tr.ok) continue;
+        const dx = x - tr.x, dy = y - tr.y;
+        if (dx * dx + dy * dy < tr.r * (1 + 1e-12)) { tr.ok = false; addE(tr.a, tr.b); addE(tr.b, tr.c); addE(tr.c, tr.a); }
+      }
+      for (const [u, v] of edges.values()) {
+        // orient CCW
+        const cr = (PX[v] - PX[u]) * (y - PY[u]) - (PY[v] - PY[u]) * (x - PX[u]);
+        if (Math.abs(cr) < 1e-300) continue;
+        T.push(cr > 0 ? mk(u, v, p) : mk(v, u, p));
+      }
+      if (s % 64 === 0) T = T.filter((t) => t.ok);
+    }
+    T = T.filter((t) => t.ok && t.a < n && t.b < n && t.c < n);
+    return T.map((t) => [t.a, t.b, t.c]);
+  }
+
+  /* ---------------- 2D mesher ---------------- */
+  function mesh2D(geo) {
+    const h = Math.max(1e-6, +geo.h);
+    const loops = outline(geo);
+    const groups = [];
+    const gid = (name) => { let i = groups.indexOf(name); if (i < 0) { groups.push(name); i = groups.length - 1; } return i; };
+    const X = [], Y = [], bseg = []; // discrete boundary segments [i,j,g,loop]
+    loops.forEach((L, li) => {
+      const start = X.length, P = L.pts;
+      for (let e = 0; e < P.length; e++) {
+        const a = P[e], b = P[(e + 1) % P.length], g = gid(L.names[e]);
+        const n = L.curved ? 1 : Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / h));
+        for (let k = 0; k < n; k++) {
+          X.push(a[0] + ((b[0] - a[0]) * k) / n); Y.push(a[1] + ((b[1] - a[1]) * k) / n);
+          bseg.push([X.length - 1, -1, g, li]);
+        }
+      }
+      for (let s = start; s < X.length; s++) bseg[s][1] = s + 1 < X.length ? s + 1 : start;
+    });
+    const nb = X.length;
+    const outer = loops[0].pts, holes = loops.filter((l) => l.hole).map((l) => l.pts);
+    const inside = (x, y) => inPoly(x, y, outer) && !holes.some((hp) => inPoly(x, y, hp));
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    outer.forEach((p) => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); });
+    // interior hex lattice; bucket boundary segments for distance checks
+    const cs = h * 2, gx = Math.ceil((maxx - minx) / cs) + 1, gy = Math.ceil((maxy - miny) / cs) + 1;
+    const buckets = new Map();
+    bseg.forEach((s, k) => {
+      const x0 = Math.min(X[s[0]], X[s[1]]), x1 = Math.max(X[s[0]], X[s[1]]), y0 = Math.min(Y[s[0]], Y[s[1]]), y1 = Math.max(Y[s[0]], Y[s[1]]);
+      for (let i = Math.floor((x0 - minx) / cs) - 1; i <= Math.floor((x1 - minx) / cs) + 1; i++)
+        for (let j = Math.floor((y0 - miny) / cs) - 1; j <= Math.floor((y1 - miny) / cs) + 1; j++) {
+          const key = i * 100003 + j; if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(k);
+        }
+    });
+    const dy = (h * Math.sqrt(3)) / 2;
+    let row = 0;
+    for (let y = miny + dy * 0.5; y < maxy; y += dy, row++) {
+      for (let x = minx + (row % 2 ? h * 0.5 : 0) + h * 0.25; x < maxx; x += h) {
+        if (!inside(x, y)) continue;
+        const list = buckets.get(Math.floor((x - minx) / cs) * 100003 + Math.floor((y - miny) / cs)) || [];
+        let ok = true;
+        for (const k of list) { const s = bseg[k]; if (segDist(x, y, X[s[0]], Y[s[0]], X[s[1]], Y[s[1]]) < 0.55 * h) { ok = false; break; } }
+        if (ok) { X.push(x); Y.push(y); }
+      }
+    }
+    let tris = delaunay(X, Y).filter((t) => {
+      const cx = (X[t[0]] + X[t[1]] + X[t[2]]) / 3, cy = (Y[t[0]] + Y[t[1]] + Y[t[2]]) / 3;
+      const ar = (X[t[1]] - X[t[0]]) * (Y[t[2]] - Y[t[0]]) - (X[t[2]] - X[t[0]]) * (Y[t[1]] - Y[t[0]]);
+      return ar > 1e-12 * h * h && inside(cx, cy);
+    });
+    // drop unused nodes
+    const used = new Int32Array(X.length).fill(-1);
+    let nn = 0;
+    tris.forEach((t) => t.forEach((v) => { if (used[v] < 0) used[v] = nn++; }));
+    const nodes = new Float64Array(2 * nn);
+    for (let i = 0; i < X.length; i++) if (used[i] >= 0) { nodes[2 * used[i]] = X[i]; nodes[2 * used[i] + 1] = Y[i]; }
+    const T = new Int32Array(tris.length * 3);
+    tris.forEach((t, k) => { T[3 * k] = used[t[0]]; T[3 * k + 1] = used[t[1]]; T[3 * k + 2] = used[t[2]]; });
+    // boundary edges = edges with one triangle
+    const em = new Map();
+    for (let k = 0; k < tris.length; k++)
+      for (let e = 0; e < 3; e++) {
+        const a = T[3 * k + e], b = T[3 * k + ((e + 1) % 3)], key = a < b ? a * nn + b : b * nn + a;
+        if (em.has(key)) em.delete(key); else em.set(key, [a, b, T[3 * k + ((e + 2) % 3)]]);
+      }
+    const bedges = [], bgroup = [];
+    for (const [a, b] of em.values()) {
+      const mx = (nodes[2 * a] + nodes[2 * b]) / 2, my = (nodes[2 * a + 1] + nodes[2 * b + 1]) / 2;
+      let best = 0, bd = Infinity;
+      bseg.forEach((s, k) => { const d = segDist(mx, my, X[s[0]], Y[s[0]], X[s[1]], Y[s[1]]); if (d < bd) { bd = d; best = k; } });
+      bedges.push(a, b); bgroup.push(bseg[best][2]); // a->b is CCW for the owning triangle: outward normal (dy,-dx)
+    }
+    // discrete BEM segments of the outer loop (constant elements), oriented CCW => outward normal (dy,-dx)
+    const bem = [];
+    bseg.forEach((s) => { if (s[3] === 0) bem.push([X[s[0]], Y[s[0]], X[s[1]], Y[s[1]], s[2]]); });
+    return { dim: 2, nodes, nn, tris: T, ne: tris.length, bedges: Int32Array.from(bedges), bgroup: Int32Array.from(bgroup), groups, outer, holes, bem, h, nbBoundary: nb };
+  }
+
+  /* ---------------- 3D mesher: extrusion of the 2D mesh into prisms -> tets ---------------- */
+  function mesh3D(geo) {
+    const m2 = mesh2D(Object.assign({}, geo, { dim: 3 }));
+    const H = +geo.H, nz = Math.max(1, Math.ceil(H / geo.h)), nb = m2.nn, nn = nb * (nz + 1);
+    const nodes = new Float64Array(3 * nn), zl = new Float64Array(nz + 1);
+    for (let l = 0; l <= nz; l++) {
+      zl[l] = (H * l) / nz;
+      for (let i = 0; i < nb; i++) { const g = l * nb + i; nodes[3 * g] = m2.nodes[2 * i]; nodes[3 * g + 1] = m2.nodes[2 * i + 1]; nodes[3 * g + 2] = zl[l]; }
+    }
+    const ne2 = m2.ne, tets = new Int32Array(ne2 * nz * 3 * 4);
+    let q = 0;
+    for (let l = 0; l < nz; l++)
+      for (let k = 0; k < ne2; k++) {
+        const t = [m2.tris[3 * k], m2.tris[3 * k + 1], m2.tris[3 * k + 2]].sort((a, b) => a - b);
+        const b0 = l * nb + t[0], b1 = l * nb + t[1], b2 = l * nb + t[2], t0 = b0 + nb, t1 = b1 + nb, t2 = b2 + nb;
+        tets.set([b0, b1, b2, t2, b0, b1, t2, t1, b0, t1, t2, t0], q); q += 12;
+      }
+    const groups = m2.groups.slice(), gB = groups.push("z = 0") - 1, gT = groups.push("z = H") - 1;
+    const faces = [], fgroup = [];
+    const addF = (a, b, c, nx, ny, nzv, g) => {
+      const ax = nodes[3 * a], ay = nodes[3 * a + 1], az = nodes[3 * a + 2];
+      const ux = nodes[3 * b] - ax, uy = nodes[3 * b + 1] - ay, uz = nodes[3 * b + 2] - az, vx = nodes[3 * c] - ax, vy = nodes[3 * c + 1] - ay, vz = nodes[3 * c + 2] - az;
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      if (cx * nx + cy * ny + cz * nzv < 0) faces.push(a, c, b); else faces.push(a, b, c);
+      fgroup.push(g);
+    };
+    for (let k = 0; k < ne2; k++) {
+      const a = m2.tris[3 * k], b = m2.tris[3 * k + 1], c = m2.tris[3 * k + 2];
+      addF(a, b, c, 0, 0, -1, gB);
+      addF(nz * nb + a, nz * nb + b, nz * nb + c, 0, 0, 1, gT);
+    }
+    for (let e = 0; e < m2.bgroup.length; e++) {
+      const a = m2.bedges[2 * e], b = m2.bedges[2 * e + 1], g = m2.bgroup[e];
+      const nx = m2.nodes[2 * b + 1] - m2.nodes[2 * a + 1], ny = -(m2.nodes[2 * b] - m2.nodes[2 * a]);
+      const lo = Math.min(a, b), hi = Math.max(a, b);
+      for (let l = 0; l < nz; l++) {
+        const L0 = l * nb, L1 = L0 + nb;
+        // quad (lo,hi) bottom/top; diagonal from bottom(lo) to top(hi)
+        addF(L0 + lo, L0 + hi, L1 + hi, nx, ny, 0, g);
+        addF(L0 + lo, L1 + hi, L1 + lo, nx, ny, 0, g);
+      }
+    }
+    return { dim: 3, nodes, nn, tets, ne: tets.length / 4, bfaces: Int32Array.from(faces), bgroup: Int32Array.from(fgroup), groups, base: m2, nb, nz, zl, H, h: geo.h, outer: m2.outer, holes: m2.holes };
+  }
+  function makeMesh(geo) { return geo.dim === 3 ? mesh3D(geo) : mesh2D(geo); }
+
+  /* ---------------- sparse skyline storage with RCM ordering ---------------- */
+  function rcm(n, adj) {
+    const deg = adj.map((a) => a.length), visited = new Uint8Array(n), order = [];
+    const bfs = (s, mark) => {
+      const lev = new Int32Array(n).fill(-1), q = [s]; lev[s] = 0;
+      for (let h = 0; h < q.length; h++) { const u = q[h]; for (const v of adj[u]) if (lev[v] < 0 && !visited[v]) { lev[v] = lev[u] + 1; q.push(v); } }
+      return { q, lev };
+    };
+    for (let s0 = 0; s0 < n; s0++) {
+      if (visited[s0]) continue;
+      // pseudo-peripheral start
+      let s = s0;
+      for (let it = 0; it < 3; it++) {
+        const { q, lev } = bfs(s);
+        const ml = lev[q[q.length - 1]];
+        let best = s, bd = Infinity;
+        for (const u of q) if (lev[u] === ml && deg[u] < bd) { bd = deg[u]; best = u; }
+        if (best === s) break; s = best;
+      }
+      const q = [s]; visited[s] = 1;
+      for (let h = 0; h < q.length; h++) {
+        const u = q[h], nb = adj[u].filter((v) => !visited[v]).sort((a, b) => deg[a] - deg[b]);
+        for (const v of nb) { visited[v] = 1; q.push(v); }
+      }
+      order.push(...q);
+    }
+    order.reverse();
+    const perm = Int32Array.from(order), iperm = new Int32Array(n);
+    for (let i = 0; i < n; i++) iperm[perm[i]] = i;
+    return { perm, iperm };
+  }
+  function skyline(n, elems, nen, iperm) {
+    const first = new Int32Array(n);
+    for (let j = 0; j < n; j++) first[j] = j;
+    const ne = elems.length / nen;
+    for (let e = 0; e < ne; e++) {
+      let mn = n;
+      for (let a = 0; a < nen; a++) mn = Math.min(mn, iperm[elems[e * nen + a]]);
+      for (let a = 0; a < nen; a++) { const J = iperm[elems[e * nen + a]]; if (mn < first[J]) first[J] = mn; }
+    }
+    const ptr = new Int32Array(n + 1);
+    for (let j = 0; j < n; j++) ptr[j + 1] = ptr[j] + (j - first[j] + 1);
+    return { n, first, ptr, len: ptr[n] };
+  }
+  function idx(S, I, J) { if (I > J) { const t = I; I = J; J = t; } return S.ptr[J] + (I - S.first[J]); }
+  function diagIdx(S, j) { return S.ptr[j + 1] - 1; }
+
+  // complex symmetric LDL^T in place
+  function ldlC(S, ar, ai) {
+    const { n, first, ptr } = S;
+    for (let j = 0; j < n; j++) {
+      const fj = first[j], pj = ptr[j] - fj;
+      for (let i = fj + 1; i < j; i++) {
+        const fi = first[i], pi = ptr[i] - fi, m = fi > fj ? fi : fj;
+        let sr = 0, si = 0;
+        for (let k = m; k < i; k++) { const lr = ar[pi + k], li = ai[pi + k], gr = ar[pj + k], gi = ai[pj + k]; sr += lr * gr - li * gi; si += lr * gi + li * gr; }
+        ar[pj + i] -= sr; ai[pj + i] -= si;
+      }
+      let dr = ar[pj + j], di = ai[pj + j];
+      for (let i = fj; i < j; i++) {
+        const gr = ar[pj + i], gi = ai[pj + i], d = ptr[i + 1] - 1, er = ar[d], ei = ai[d], den = er * er + ei * ei;
+        const lr = (gr * er + gi * ei) / den, li = (gi * er - gr * ei) / den;
+        ar[pj + i] = lr; ai[pj + i] = li; dr -= lr * gr - li * gi; di -= lr * gi + li * gr;
+      }
+      ar[pj + j] = dr; ai[pj + j] = di;
+    }
+  }
+  function solveC(S, ar, ai, br, bi) {
+    const { n, first, ptr } = S;
+    for (let j = 0; j < n; j++) {
+      const pj = ptr[j] - first[j];
+      let sr = br[j], si = bi[j];
+      for (let k = first[j]; k < j; k++) { const lr = ar[pj + k], li = ai[pj + k]; sr -= lr * br[k] - li * bi[k]; si -= lr * bi[k] + li * br[k]; }
+      br[j] = sr; bi[j] = si;
+    }
+    for (let j = 0; j < n; j++) {
+      const d = ptr[j + 1] - 1, er = ar[d], ei = ai[d], den = er * er + ei * ei, r = br[j], i = bi[j];
+      br[j] = (r * er + i * ei) / den; bi[j] = (i * er - r * ei) / den;
+    }
+    for (let j = n - 1; j > 0; j--) {
+      const pj = ptr[j] - first[j], yr = br[j], yi = bi[j];
+      for (let k = first[j]; k < j; k++) { const lr = ar[pj + k], li = ai[pj + k]; br[k] -= lr * yr - li * yi; bi[k] -= lr * yi + li * yr; }
+    }
+  }
+  function ldlR(S, a) {
+    const { n, first, ptr } = S;
+    for (let j = 0; j < n; j++) {
+      const fj = first[j], pj = ptr[j] - fj;
+      for (let i = fj + 1; i < j; i++) {
+        const fi = first[i], pi = ptr[i] - fi, m = fi > fj ? fi : fj;
+        let s = 0;
+        for (let k = m; k < i; k++) s += a[pi + k] * a[pj + k];
+        a[pj + i] -= s;
+      }
+      let d = a[pj + j];
+      for (let i = fj; i < j; i++) { const g = a[pj + i], l = g / a[ptr[i + 1] - 1]; a[pj + i] = l; d -= l * g; }
+      a[pj + j] = d;
+    }
+  }
+  function solveR(S, a, b) {
+    const { n, first, ptr } = S;
+    for (let j = 0; j < n; j++) { const pj = ptr[j] - first[j]; let s = b[j]; for (let k = first[j]; k < j; k++) s -= a[pj + k] * b[k]; b[j] = s; }
+    for (let j = 0; j < n; j++) b[j] /= a[ptr[j + 1] - 1];
+    for (let j = n - 1; j > 0; j--) { const pj = ptr[j] - first[j], y = b[j]; for (let k = first[j]; k < j; k++) b[k] -= a[pj + k] * y; }
+  }
+  function symMul(S, A, x, y) {
+    const { n, first, ptr } = S;
+    y.fill(0);
+    for (let j = 0; j < n; j++) {
+      const pj = ptr[j] - first[j], xj = x[j];
+      let s = A[pj + j] * xj;
+      for (let i = first[j]; i < j; i++) { const a = A[pj + i]; y[i] += a * xj; s += a * x[i]; }
+      y[j] += s;
+    }
+  }
+
+  /* ---------------- FEM assembly ---------------- */
+  function buildFEM(mesh) {
+    const n = mesh.nn, dim = mesh.dim, nen = dim === 2 ? 3 : 4, E = dim === 2 ? mesh.tris : mesh.tets, ne = E.length / nen;
+    const adjS = Array.from({ length: n }, () => new Set());
+    for (let e = 0; e < ne; e++) for (let a = 0; a < nen; a++) for (let b = 0; b < nen; b++) if (a !== b) adjS[E[e * nen + a]].add(E[e * nen + b]);
+    const { perm, iperm } = rcm(n, adjS.map((s) => Array.from(s)));
+    const S = skyline(n, E, nen, iperm);
+    const K = new Float64Array(S.len), M = new Float64Array(S.len), X = mesh.nodes;
+    const add = (A, a, b, v) => { A[idx(S, iperm[a], iperm[b])] += a === b ? v : v / 2; }; // off-diagonals visited twice
+    for (let e = 0; e < ne; e++) {
+      const v = [];
+      for (let a = 0; a < nen; a++) v.push(E[e * nen + a]);
+      if (dim === 2) {
+        const x = v.map((i) => X[2 * i]), y = v.map((i) => X[2 * i + 1]);
+        const A2 = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]), A = Math.abs(A2) / 2;
+        const b = [y[1] - y[2], y[2] - y[0], y[0] - y[1]].map((t) => t / A2), c = [x[2] - x[1], x[0] - x[2], x[1] - x[0]].map((t) => t / A2);
+        for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { add(K, v[i], v[j], A * (b[i] * b[j] + c[i] * c[j])); add(M, v[i], v[j], (A / 12) * (i === j ? 2 : 1)); }
+      } else {
+        const p = v.map((i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]]);
+        const J = [0, 1, 2].map((r) => [p[1][r] - p[0][r], p[2][r] - p[0][r], p[3][r] - p[0][r]]); // columns = edges
+        const det = J[0][0] * (J[1][1] * J[2][2] - J[1][2] * J[2][1]) - J[0][1] * (J[1][0] * J[2][2] - J[1][2] * J[2][0]) + J[0][2] * (J[1][0] * J[2][1] - J[1][1] * J[2][0]);
+        const V = Math.abs(det) / 6;
+        // inverse of J (rows of inv give gradients of N1..N3 wrt x)
+        const inv = [
+          [(J[1][1] * J[2][2] - J[1][2] * J[2][1]) / det, (J[0][2] * J[2][1] - J[0][1] * J[2][2]) / det, (J[0][1] * J[1][2] - J[0][2] * J[1][1]) / det],
+          [(J[1][2] * J[2][0] - J[1][0] * J[2][2]) / det, (J[0][0] * J[2][2] - J[0][2] * J[2][0]) / det, (J[0][2] * J[1][0] - J[0][0] * J[1][2]) / det],
+          [(J[1][0] * J[2][1] - J[1][1] * J[2][0]) / det, (J[0][1] * J[2][0] - J[0][0] * J[2][1]) / det, (J[0][0] * J[1][1] - J[0][1] * J[1][0]) / det],
+        ];
+        const g = [[-inv[0][0] - inv[1][0] - inv[2][0], -inv[0][1] - inv[1][1] - inv[2][1], -inv[0][2] - inv[1][2] - inv[2][2]], inv[0], inv[1], inv[2]];
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+          add(K, v[i], v[j], V * (g[i][0] * g[j][0] + g[i][1] * g[j][1] + g[i][2] * g[j][2]));
+          add(M, v[i], v[j], (V / 20) * (i === j ? 2 : 1));
+        }
+      }
+    }
+    // boundary operators per group: C (mass on boundary) entries and load vector
+    const ng = mesh.groups.length, bnd = Array.from({ length: ng }, () => ({ cI: [], cV: [], load: new Map(), nodes: new Set(), area: 0 }));
+    if (dim === 2) {
+      for (let e = 0; e < mesh.bgroup.length; e++) {
+        const a = mesh.bedges[2 * e], b = mesh.bedges[2 * e + 1], G = bnd[mesh.bgroup[e]];
+        const L = Math.hypot(X[2 * b] - X[2 * a], X[2 * b + 1] - X[2 * a + 1]);
+        const vv = [a, b];
+        for (let i = 0; i < 2; i++) { for (let j = 0; j < 2; j++) if (i <= j) { G.cI.push(idx(S, iperm[vv[i]], iperm[vv[j]])); G.cV.push((L / 6) * (i === j ? 2 : 1)); } G.load.set(vv[i], (G.load.get(vv[i]) || 0) + L / 2); G.nodes.add(vv[i]); }
+        G.area += L;
+      }
+    } else {
+      for (let e = 0; e < mesh.bgroup.length; e++) {
+        const vv = [mesh.bfaces[3 * e], mesh.bfaces[3 * e + 1], mesh.bfaces[3 * e + 2]], G = bnd[mesh.bgroup[e]];
+        const p = vv.map((i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]]);
+        const u = [0, 1, 2].map((r) => p[1][r] - p[0][r]), w = [0, 1, 2].map((r) => p[2][r] - p[0][r]);
+        const A = Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) / 2;
+        for (let i = 0; i < 3; i++) { for (let j = 0; j < 3; j++) if (i <= j) { G.cI.push(idx(S, iperm[vv[i]], iperm[vv[j]])); G.cV.push((A / 12) * (i === j ? 2 : 1)); } G.load.set(vv[i], (G.load.get(vv[i]) || 0) + A / 3); G.nodes.add(vv[i]); }
+        G.area += A;
+      }
+    }
+    return { S, K, M, perm, iperm, bnd, mesh };
+  }
+
+  /* ---------------- point location ---------------- */
+  function locate(mesh, p) {
+    const X = mesh.nodes;
+    if (mesh.dim === 2) {
+      let best = null, bd = Infinity;
+      for (let e = 0; e < mesh.ne; e++) {
+        const a = mesh.tris[3 * e], b = mesh.tris[3 * e + 1], c = mesh.tris[3 * e + 2];
+        const x1 = X[2 * a], y1 = X[2 * a + 1], x2 = X[2 * b], y2 = X[2 * b + 1], x3 = X[2 * c], y3 = X[2 * c + 1];
+        const d = (y2 - y3) * (x1 - x3) + (x3 - x2) * (y1 - y3);
+        const l1 = ((y2 - y3) * (p[0] - x3) + (x3 - x2) * (p[1] - y3)) / d, l2 = ((y3 - y1) * (p[0] - x3) + (x1 - x3) * (p[1] - y3)) / d, l3 = 1 - l1 - l2;
+        const out = Math.max(-l1, -l2, -l3);
+        if (out < bd) { bd = out; best = { nodes: [a, b, c], w: [l1, l2, l3] }; }
+        if (out <= 1e-12) break;
+      }
+      if (bd > 1e-9) { best.w = best.w.map((t) => Math.max(0, t)); const s = best.w.reduce((u, v) => u + v, 0); best.w = best.w.map((t) => t / s); best.outside = bd > 0.05; }
+      return best;
+    }
+    // 3D: locate in base triangle and layer, then in tets of that prism
+    const b2 = locate(mesh.base, p);
+    let l = 0;
+    while (l < mesh.nz - 1 && p[2] > mesh.zl[l + 1]) l++;
+    const z0 = mesh.zl[l], z1 = mesh.zl[l + 1], t = Math.max(0, Math.min(1, (p[2] - z0) / (z1 - z0)));
+    // linear prism interpolation (exact enough for probes)
+    const nodes = [], w = [];
+    b2.nodes.forEach((v, i) => { nodes.push(l * mesh.nb + v, (l + 1) * mesh.nb + v); w.push(b2.w[i] * (1 - t), b2.w[i] * t); });
+    return { nodes, w, outside: b2.outside || p[2] < -1e-9 || p[2] > mesh.H + 1e-9 };
+  }
+
+  /* ---------------- shared helpers for studies ---------------- */
+  function freqList(fr) {
+    const f0 = Math.max(+fr.f0, 0.1), f1 = Math.max(+fr.f1, f0), n = Math.max(1, Math.round(+fr.n));
+    const out = [];
+    if (fr.spacing === "third") {
+      for (let b = -20; b < 50; b++) { const f = 1000 * Math.pow(2, b / 3); if (f >= f0 * 0.999 && f <= f1 * 1.001) out.push(f); }
+      return out.length ? out : [f0];
+    }
+    for (let i = 0; i < n; i++) out.push(n === 1 ? f0 : fr.spacing === "log" ? f0 * Math.pow(f1 / f0, i / (n - 1)) : f0 + ((f1 - f0) * i) / (n - 1));
+    return out;
+  }
+  function bcZ(bc, mat, f) {
+    // returns complex specific impedance or null
+    if (bc.type === "impedance") return [+bc.zr, +bc.zi];
+    if (bc.type === "absorption") { const a = Math.min(Math.max(+bc.alpha, 1e-6), 0.999999), R = Math.sqrt(1 - a), m = material(mat, f); return [m.rho0 * m.c0 * (1 + R) / (1 - R), 0]; }
+    if (bc.type === "radiation") { const m = material(mat, f); return C.mul(m.rho, m.c); }
+    return null;
+  }
+  function signal(sig, t) {
+    const f0 = +sig.f0;
+    if (sig.type === "burst") { const T = +sig.cycles / f0; return t < 0 || t > T ? 0 : Math.sin(TAU * f0 * t) * 0.5 * (1 - Math.cos((TAU * t) / T)); }
+    if (sig.type === "gauss") { const tau = 1 / (Math.PI * f0), t0 = 4 * tau; return Math.exp(-(((t - t0) / tau) ** 2)); }
+    if (sig.type === "ricker") { const t0 = 1.5 / f0, a = (Math.PI * f0 * (t - t0)) ** 2; return (1 - 2 * a) * Math.exp(-a); }
+    const ramp = 2 / f0; return Math.sin(TAU * f0 * t) * (t < ramp ? 0.5 * (1 - Math.cos((Math.PI * t) / ramp)) : 1);
+  }
+  function dsignal(sig, t) { const d = 1e-4 / +sig.f0; return (signal(sig, t + d) - signal(sig, t - d)) / (2 * d); }
+
+  function fieldOf(mesh) {
+    if (mesh.dim === 2) {
+      const pos = new Float32Array(3 * mesh.nn);
+      for (let i = 0; i < mesh.nn; i++) { pos[3 * i] = mesh.nodes[2 * i]; pos[3 * i + 1] = mesh.nodes[2 * i + 1]; }
+      return { dim: 2, pos, tris: Uint32Array.from(mesh.tris) };
+    }
+    return { dim: 3, pos: Float32Array.from(mesh.nodes), tris: Uint32Array.from(mesh.bfaces), section: { nb: mesh.nb, nz: mesh.nz, base: Uint32Array.from(mesh.base.tris), z: Float64Array.from(mesh.zl) } };
+  }
+  function probeVals(probes, re, im) {
+    return probes.map((pr) => { let r = 0, i = 0; pr.loc.nodes.forEach((v, k) => { r += pr.loc.w[k] * re[v]; i += pr.loc.w[k] * (im ? im[v] : 0); }); return [r, i]; });
+  }
+
+  /* ---------------- FEM studies ---------------- */
+  function femSetup(P) {
+    const mesh = makeMesh(P.geo);
+    const sys = buildFEM(mesh);
+    const probes = P.probes.map((p) => ({ name: p.name, x: +p.x, y: +p.y, z: +p.z || 0, loc: locate(mesh, [+p.x, +p.y, +p.z || 0]) }));
+    const srcs = (P.sources || []).filter((s) => s.on !== false).map((s) => ({ Q: +s.Q, loc: locate(mesh, [+s.x, +s.y, +s.z || 0]) }));
+    const bcs = mesh.groups.map((g) => (P.bcs && P.bcs[g]) || { type: "rigid" });
+    return { mesh, sys, probes, srcs, bcs };
+  }
+  function femFRF(P, setup, progress) {
+    const { mesh, sys, probes, srcs, bcs } = setup, { S, K, M, iperm, bnd } = sys, n = S.n;
+    const freqs = freqList(P.frf), keep = P.frf.field !== false;
+    const ar = new Float64Array(S.len), ai = new Float64Array(S.len), br = new Float64Array(n), bi = new Float64Array(n);
+    let dmax = 0; for (let j = 0; j < n; j++) dmax = Math.max(dmax, Math.abs(K[diagIdx(S, j)]));
+    const out = { freqs: Float64Array.from(freqs), probe: probes.map(() => ({ re: new Float64Array(freqs.length), im: new Float64Array(freqs.length) })), values: [] };
+    freqs.forEach((f, fi) => {
+      const w = TAU * f, m = material(P.mat, f);
+      const a = C.div([1, 0], m.rho), b = C.div([w * w, 0], C.mul(m.rho, C.mul(m.c, m.c)));
+      for (let k = 0; k < S.len; k++) { ar[k] = a[0] * K[k] - b[0] * M[k]; ai[k] = a[1] * K[k] - b[1] * M[k]; }
+      br.fill(0); bi.fill(0);
+      let pen = 0;
+      for (let j = 0; j < n; j++) pen = Math.max(pen, Math.hypot(ar[diagIdx(S, j)], ai[diagIdx(S, j)]));
+      pen = Math.max(pen, dmax) * 1e8;
+      bcs.forEach((bc, g) => {
+        const G = bnd[g];
+        if (bc.type === "velocity") {
+          const ph = ((+bc.phase || 0) * Math.PI) / 180, vr = +bc.vn * Math.cos(ph), vi = +bc.vn * Math.sin(ph);
+          for (const [node, l] of G.load) { const I = iperm[node]; br[I] += -w * vi * l; bi[I] += w * vr * l; }
+        }
+        const Z = bcZ(bc, P.mat, f);
+        if (Z) { const y = C.div([1, 0], Z); for (let k = 0; k < G.cI.length; k++) { ar[G.cI[k]] += -w * y[1] * G.cV[k]; ai[G.cI[k]] += w * y[0] * G.cV[k]; } }
+      });
+      srcs.forEach((s) => s.loc.nodes.forEach((v, k) => { bi[iperm[v]] += w * s.Q * s.loc.w[k]; }));
+      bcs.forEach((bc, g) => {
+        if (bc.type !== "pressure") return;
+        const ph = ((+bc.phase || 0) * Math.PI) / 180;
+        for (const node of bnd[g].nodes) { const I = iperm[node], d = diagIdx(S, I); ar[d] += pen; br[I] = pen * +bc.p * Math.cos(ph); bi[I] = pen * +bc.p * Math.sin(ph); }
+      });
+      ldlC(S, ar, ai);
+      solveC(S, ar, ai, br, bi);
+      const re = new Float64Array(n), im = new Float64Array(n);
+      for (let i = 0; i < n; i++) { re[i] = br[iperm[i]]; im[i] = bi[iperm[i]]; }
+      probeVals(probes, re, im).forEach((v, k) => { out.probe[k].re[fi] = v[0]; out.probe[k].im[fi] = v[1]; });
+      if (keep) out.values.push({ re: Float32Array.from(re), im: Float32Array.from(im) });
+      progress && progress((fi + 1) / freqs.length, "f = " + f.toFixed(1) + " Hz", { f, fi, probe: out.probe.map((p) => [p.re[fi], p.im[fi]]) });
+    });
+    return out;
+  }
+  function jacobiEig(A, m) {
+    // A: array of rows (symmetric), returns {vals, vecs (columns)}
+    const V = Array.from({ length: m }, (_, i) => { const r = new Float64Array(m); r[i] = 1; return r; });
+    for (let sweep = 0; sweep < 60; sweep++) {
+      let off = 0;
+      for (let p = 0; p < m; p++) for (let q = p + 1; q < m; q++) off += A[p][q] * A[p][q];
+      if (off < 1e-30) break;
+      for (let p = 0; p < m; p++) for (let q = p + 1; q < m; q++) {
+        if (Math.abs(A[p][q]) < 1e-300) continue;
+        const th = (A[q][q] - A[p][p]) / (2 * A[p][q]), t = Math.sign(th || 1) / (Math.abs(th) + Math.sqrt(th * th + 1)), c = 1 / Math.sqrt(t * t + 1), s = t * c;
+        for (let k = 0; k < m; k++) { const akp = A[k][p], akq = A[k][q]; A[k][p] = c * akp - s * akq; A[k][q] = s * akp + c * akq; }
+        for (let k = 0; k < m; k++) { const apk = A[p][k], aqk = A[q][k]; A[p][k] = c * apk - s * aqk; A[q][k] = s * apk + c * aqk; }
+        for (let k = 0; k < m; k++) { const vkp = V[k][p], vkq = V[k][q]; V[k][p] = c * vkp - s * vkq; V[k][q] = s * vkp + c * vkq; }
+      }
+    }
+    return { vals: A.map((r, i) => r[i]), V };
+  }
+  function femEig(P, setup, progress) {
+    const { mesh, sys, bcs } = setup, { S, K, M, iperm, bnd } = sys, n = S.n;
+    const ref = refProps(P.mat), c0 = ref.c, nev = Math.min(Math.max(1, Math.round(+P.eig.n)), n - 2);
+    const ks = (TAU * Math.max(0, +P.eig.fs || 0)) / c0, kd = (TAU * 2) / c0;
+    const sigma = ks * ks - kd * kd;
+    const A = new Float64Array(S.len);
+    for (let k = 0; k < S.len; k++) A[k] = K[k] - sigma * M[k];
+    let dmax = 0; for (let j = 0; j < n; j++) dmax = Math.max(dmax, Math.abs(A[diagIdx(S, j)]));
+    bcs.forEach((bc, g) => { if (bc.type === "pressure") for (const node of bnd[g].nodes) A[diagIdx(S, iperm[node])] += dmax * 1e8; });
+    progress && progress(0.05, "Factorising");
+    ldlR(S, A);
+    const m = Math.min(n - 1, Math.max(2 * nev + 20, 40));
+    const Q = [], MQ = [], al = [], be = [];
+    let q = new Float64Array(n);
+    let seed = 12345; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
+    for (let i = 0; i < n; i++) q[i] = rnd();
+    bcs.forEach((bc, g) => { if (bc.type === "pressure") for (const node of bnd[g].nodes) q[iperm[node]] = 0; });
+    let Mq = new Float64Array(n); symMul(S, M, q, Mq);
+    let nrm = Math.sqrt(dot(q, Mq)); for (let i = 0; i < n; i++) { q[i] /= nrm; Mq[i] /= nrm; }
+    const w = new Float64Array(n), Mw = new Float64Array(n);
+    for (let j = 0; j < m; j++) {
+      Q.push(q); MQ.push(Mq);
+      w.set(Mq); solveR(S, A, w);
+      const a = dot(w, Mq); al.push(a);
+      for (let i = 0; i < n; i++) w[i] -= a * q[i] + (j > 0 ? be[j - 1] * Q[j - 1][i] : 0);
+      for (let pass = 0; pass < 2; pass++) for (let r = 0; r < Q.length; r++) { const cf = dot(w, MQ[r]); if (cf) for (let i = 0; i < n; i++) w[i] -= cf * Q[r][i]; }
+      symMul(S, M, w, Mw);
+      const b = Math.sqrt(Math.max(0, dot(w, Mw)));
+      if (j === m - 1 || b < 1e-12) break;
+      be.push(b);
+      q = new Float64Array(n); Mq = new Float64Array(n);
+      for (let i = 0; i < n; i++) { q[i] = w[i] / b; Mq[i] = Mw[i] / b; }
+      progress && progress(0.05 + (0.8 * (j + 1)) / m, "Lanczos step " + (j + 1) + " / " + m);
+    }
+    const mm = al.length, T = Array.from({ length: mm }, (_, i) => { const r = new Float64Array(mm); r[i] = al[i]; if (i > 0) r[i - 1] = be[i - 1]; if (i < mm - 1) r[i + 1] = be[i]; return r; });
+    const { vals, V } = jacobiEig(T, mm);
+    const cand = vals.map((th, i) => ({ th, i })).filter((o) => Math.abs(o.th) > 1e-300).sort((u, v) => Math.abs(v.th) - Math.abs(u.th)).slice(0, nev);
+    const modes = cand.map((o) => ({ lam: sigma + 1 / o.th, i: o.i })).sort((u, v) => u.lam - v.lam);
+    const out = { freqs: new Float64Array(modes.length), values: [] };
+    modes.forEach((md, k) => {
+      out.freqs[k] = (c0 * Math.sqrt(Math.max(0, md.lam))) / TAU; if (out.freqs[k] < 1e-3) out.freqs[k] = 0;
+      const x = new Float64Array(n);
+      for (let r = 0; r < mm; r++) { const s = V[r][md.i]; if (s) for (let i = 0; i < n; i++) x[i] += s * Q[r][i]; }
+      const v = new Float32Array(n); let mx = 0;
+      for (let i = 0; i < n; i++) { v[i] = x[iperm[i]]; if (Math.abs(v[i]) > Math.abs(mx)) mx = v[i]; }
+      for (let i = 0; i < n; i++) v[i] /= mx || 1;
+      out.values.push({ re: v, im: null });
+    });
+    progress && progress(1, nev + " modes found");
+    return out;
+  }
+  function dot(a, b) { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; }
+
+  function femTime(P, setup, progress) {
+    const { mesh, sys, probes, srcs, bcs } = setup, { S, K, M, iperm, bnd } = sys, n = S.n;
+    const ref = refProps(P.mat), rho = ref.rho, c0 = ref.c, td = P.time, sig = td.signal;
+    const fmax = +sig.f0 * (sig.type === "gauss" ? 1.5 : 2);
+    const dt = +td.dt > 0 ? +td.dt : 1 / (20 * fmax), nt = Math.min(200000, Math.ceil(+td.tend / dt));
+    const beta = 0.25, gam = 0.5, a0 = 1 / (beta * dt * dt), a1 = gam / (beta * dt), a2 = 1 / (beta * dt), a3 = 1 / (2 * beta) - 1, a4 = gam / beta - 1, a5 = (dt / 2) * (gam / beta - 2);
+    const Mm = new Float64Array(S.len); for (let k = 0; k < S.len; k++) Mm[k] = M[k] / (c0 * c0);
+    // damping matrix (sparse, from impedance groups), stored on profile
+    const Cd = new Float64Array(S.len);
+    bcs.forEach((bc, g) => { const Z = bcZ(bc, P.mat, +sig.f0); if (Z) { const zr = Math.max(Math.abs(Z[0]), 1e-9); for (let k = 0; k < bnd[g].cI.length; k++) Cd[bnd[g].cI[k]] += (rho / zr) * bnd[g].cV[k]; } });
+    const Ke = new Float64Array(S.len); for (let k = 0; k < S.len; k++) Ke[k] = K[k] + a0 * Mm[k] + a1 * Cd[k];
+    let dmax = 0; for (let j = 0; j < n; j++) dmax = Math.max(dmax, Math.abs(Ke[diagIdx(S, j)]));
+    const pen = dmax * 1e8, dir = [];
+    bcs.forEach((bc, g) => { if (bc.type === "pressure") for (const node of bnd[g].nodes) { const I = iperm[node]; Ke[diagIdx(S, I)] += pen; dir.push([I, +bc.p]); } });
+    ldlR(S, Ke);
+    // static load shapes
+    const vload = new Float64Array(n), qload = new Float64Array(n);
+    bcs.forEach((bc, g) => { if (bc.type === "velocity") for (const [node, l] of bnd[g].load) vload[iperm[node]] += rho * +bc.vn * l; });
+    srcs.forEach((s) => s.loc.nodes.forEach((v, k) => { qload[iperm[v]] += rho * s.Q * s.loc.w[k]; }));
+    let u = new Float64Array(n), v = new Float64Array(n), a = new Float64Array(n);
+    const r = new Float64Array(n), t1 = new Float64Array(n), t2 = new Float64Array(n), un = new Float64Array(n);
+    const nsnap = Math.max(2, Math.min(+td.snaps || 100, 400)), every = Math.max(1, Math.round(nt / nsnap));
+    const out = { t: new Float64Array(nt + 1), probe: probes.map(() => new Float64Array(nt + 1)), snapT: [], values: [], dt };
+    const snap = (k) => { const x = new Float32Array(n); for (let i = 0; i < n; i++) x[i] = u[iperm[i]]; out.values.push({ re: x, im: null }); out.snapT.push(k * dt); };
+    snap(0);
+    const nat = new Float64Array(n);
+    for (let k = 1; k <= nt; k++) {
+      const t = k * dt, ds = dsignal(sig, t), s = signal(sig, t);
+      for (let i = 0; i < n; i++) { t1[i] = a0 * u[i] + a2 * v[i] + a3 * a[i]; t2[i] = a1 * u[i] + a4 * v[i] + a5 * a[i]; }
+      symMul(S, Mm, t1, r); symMul(S, Cd, t2, nat);
+      for (let i = 0; i < n; i++) r[i] += nat[i] + ds * (vload[i] + qload[i]);
+      for (const [I, p] of dir) r[I] = pen * p * s;
+      solveR(S, Ke, r);
+      for (let i = 0; i < n; i++) { const an = a0 * (r[i] - u[i]) - a2 * v[i] - a3 * a[i]; v[i] += dt * ((1 - gam) * a[i] + gam * an); a[i] = an; u[i] = r[i]; }
+      out.t[k] = t;
+      for (let p = 0; p < probes.length; p++) { let sum = 0; probes[p].loc.nodes.forEach((nd, j) => { sum += probes[p].loc.w[j] * u[iperm[nd]]; }); out.probe[p][k] = sum; }
+      if (k % every === 0) snap(k);
+      if (progress && k % 25 === 0) progress(k / nt, "t = " + (t * 1000).toFixed(2) + " ms");
+    }
+    out.snapT = Float64Array.from(out.snapT);
+    return out;
+  }
+
+  /* ---------------- dense complex linear algebra ---------------- */
+  function luSolveC(N, Ar, Ai, br, bi) {
+    // in place Gaussian elimination with partial pivoting, row-major N x N
+    for (let k = 0; k < N; k++) {
+      let p = k, mx = -1;
+      for (let i = k; i < N; i++) { const v = Ar[i * N + k] ** 2 + Ai[i * N + k] ** 2; if (v > mx) { mx = v; p = i; } }
+      if (p !== k) {
+        for (let j = 0; j < N; j++) { let t = Ar[k * N + j]; Ar[k * N + j] = Ar[p * N + j]; Ar[p * N + j] = t; t = Ai[k * N + j]; Ai[k * N + j] = Ai[p * N + j]; Ai[p * N + j] = t; }
+        let t = br[k]; br[k] = br[p]; br[p] = t; t = bi[k]; bi[k] = bi[p]; bi[p] = t;
+      }
+      const dr = Ar[k * N + k], di = Ai[k * N + k], den = dr * dr + di * di;
+      for (let i = k + 1; i < N; i++) {
+        const xr = Ar[i * N + k], xi = Ai[i * N + k];
+        if (xr === 0 && xi === 0) continue;
+        const fr = (xr * dr + xi * di) / den, fi = (xi * dr - xr * di) / den;
+        const ri = i * N, rk = k * N;
+        for (let j = k + 1; j < N; j++) { const ur = Ar[rk + j], ui = Ai[rk + j]; Ar[ri + j] -= fr * ur - fi * ui; Ai[ri + j] -= fr * ui + fi * ur; }
+        br[i] -= fr * br[k] - fi * bi[k]; bi[i] -= fr * bi[k] + fi * br[k];
+      }
+    }
+    for (let k = N - 1; k >= 0; k--) {
+      let sr = br[k], si = bi[k];
+      for (let j = k + 1; j < N; j++) { const ar = Ar[k * N + j], ai = Ai[k * N + j]; sr -= ar * br[j] - ai * bi[j]; si -= ar * bi[j] + ai * br[j]; }
+      const dr = Ar[k * N + k], di = Ai[k * N + k], den = dr * dr + di * di;
+      br[k] = (sr * dr + si * di) / den; bi[k] = (si * dr - sr * di) / den;
+    }
+  }
+  // least squares via normal equations: A (Mr x N)
+  function lsqC(Mr, N, Ar, Ai, br, bi) {
+    if (Mr === N) { luSolveC(N, Ar, Ai, br, bi); return [br, bi]; }
+    const Nr = new Float64Array(N * N), Ni = new Float64Array(N * N), cr = new Float64Array(N), ci = new Float64Array(N);
+    for (let r = 0; r < Mr; r++) {
+      const o = r * N;
+      for (let i = 0; i < N; i++) {
+        const xr = Ar[o + i], xi = -Ai[o + i]; // conj
+        cr[i] += xr * br[r] - xi * bi[r]; ci[i] += xr * bi[r] + xi * br[r];
+        const oi = i * N;
+        for (let j = 0; j < N; j++) { const yr = Ar[o + j], yi = Ai[o + j]; Nr[oi + j] += xr * yr - xi * yi; Ni[oi + j] += xr * yi + xi * yr; }
+      }
+    }
+    luSolveC(N, Nr, Ni, cr, ci);
+    return [cr, ci];
+  }
+
+  /* ---------------- BEM (exterior, constant elements, collocation, CHIEF) ---------------- */
+  const GL = {
+    1: [[0], [2]],
+    2: [[-0.5773502691896257, 0.5773502691896257], [1, 1]],
+    4: [[-0.8611363115940526, -0.3399810435848563, 0.3399810435848563, 0.8611363115940526], [0.3478548451374538, 0.6521451548625461, 0.6521451548625461, 0.3478548451374538]],
+    8: [[-0.9602898564975363, -0.7966664774136267, -0.5255324099163290, -0.1834346424956498, 0.1834346424956498, 0.5255324099163290, 0.7966664774136267, 0.9602898564975363],
+      [0.1012285362903763, 0.2223810344533745, 0.3137066458778873, 0.3626837833783620, 0.3626837833783620, 0.3137066458778873, 0.2223810344533745, 0.1012285362903763]],
+  };
+  const TRI7 = (() => {
+    const a = 0.0597158717, b = 0.4701420641, c = 0.7974269853, d = 0.1012865073;
+    return { p: [[1 / 3, 1 / 3], [a, b], [b, a], [b, b], [c, d], [d, c], [d, d]], w: [0.225, 0.1323941527, 0.1323941527, 0.1323941527, 0.1259391805, 0.1259391805, 0.1259391805] };
+  })();
+  const TRI3 = { p: [[1 / 6, 1 / 6], [2 / 3, 1 / 6], [1 / 6, 2 / 3]], w: [1 / 3, 1 / 3, 1 / 3] };
+  const TRI1 = { p: [[1 / 3, 1 / 3]], w: [1] };
+
+  function bemElements(mesh) {
+    if (mesh.dim === 2) {
+      return mesh.bem.map((s) => {
+        const dx = s[2] - s[0], dy = s[3] - s[1], L = Math.hypot(dx, dy);
+        return { a: [s[0], s[1], 0], b: [s[2], s[3], 0], c: [(s[0] + s[2]) / 2, (s[1] + s[3]) / 2, 0], n: [dy / L, -dx / L, 0], L, g: s[4] };
+      });
+    }
+    const X = mesh.nodes, els = [];
+    for (let e = 0; e < mesh.bgroup.length; e++) {
+      const v = [mesh.bfaces[3 * e], mesh.bfaces[3 * e + 1], mesh.bfaces[3 * e + 2]].map((i) => [X[3 * i], X[3 * i + 1], X[3 * i + 2]]);
+      const u = [0, 1, 2].map((r) => v[1][r] - v[0][r]), w = [0, 1, 2].map((r) => v[2][r] - v[0][r]);
+      const cr = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], A2 = Math.hypot(...cr);
+      els.push({ v, c: [0, 1, 2].map((r) => (v[0][r] + v[1][r] + v[2][r]) / 3), n: cr.map((t) => t / A2), A: A2 / 2, L: Math.sqrt(A2 / 2), g: mesh.bgroup[e], nodes: [mesh.bfaces[3 * e], mesh.bfaces[3 * e + 1], mesh.bfaces[3 * e + 2]] });
+    }
+    return els;
+  }
+  // integrals of G and dG/dn_y over element el for observation point x; out=[Gr,Gi,Hr,Hi]
+  function integ2D(el, x, k, self, out) {
+    let Gr = 0, Gi = 0, Hr = 0, Hi = 0;
+    if (self) {
+      const L = el.L, [gp, gw] = GL[8];
+      for (let q = 0; q < 8; q++) {
+        const s = (L / 4) * (gp[q] + 1), w = gw[q] * (L / 4) * 2; // both halves
+        Gr += w * (-Y0(k * s) / 4 + Math.log(s) / TAU); Gi += w * (-J0(k * s) / 4);
+      }
+      Gr += -(1 / Math.PI) * ((L / 2) * Math.log(L / 2) - L / 2);
+      out[0] = Gr; out[1] = Gi; out[2] = 0; out[3] = 0; return;
+    }
+    const d = Math.hypot(x[0] - el.c[0], x[1] - el.c[1]), ng = d < 1.5 * el.L ? 8 : d < 5 * el.L ? 4 : 2, [gp, gw] = GL[ng];
+    const ns = d < 0.8 * el.L ? 8 : 1;
+    for (let q = 0; q < ng * ns; q++) {
+      const t = (Math.floor(q / ng) + (gp[q % ng] + 1) / 2) / ns, yx = el.a[0] + t * (el.b[0] - el.a[0]), yy = el.a[1] + t * (el.b[1] - el.a[1]);
+      const rx = yx - x[0], ry = yy - x[1], r = Math.hypot(rx, ry), kr = k * r, w = (gw[q % ng] * el.L) / 2 / ns;
+      Gr += w * (-Y0(kr) / 4); Gi += w * (-J0(kr) / 4);
+      const rn = (rx * el.n[0] + ry * el.n[1]) / r;
+      Hr += w * (k / 4) * Y1(kr) * rn; Hi += w * (k / 4) * J1(kr) * rn;
+    }
+    out[0] = Gr; out[1] = Gi; out[2] = Hr; out[3] = Hi;
+  }
+  function integ3D(el, x, k, self, out) {
+    let Gr = 0, Gi = 0, Hr = 0, Hi = 0;
+    const F = 1 / (4 * Math.PI);
+    if (self) {
+      // Duffy transform on 3 sub-triangles around the collocation point
+      const [gp, gw] = GL[4];
+      for (let s = 0; s < 3; s++) {
+        const A = el.v[s], B = el.v[(s + 1) % 3], P = el.c;
+        const e1 = [0, 1, 2].map((r) => A[r] - P[r]), e2 = [0, 1, 2].map((r) => B[r] - A[r]);
+        const cr = Math.hypot(e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]);
+        for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
+          const u = (gp[i] + 1) / 2, v = (gp[j] + 1) / 2, w = (gw[i] * gw[j]) / 4;
+          const dvec = [0, 1, 2].map((r) => e1[r] + v * e2[r]), dl = Math.hypot(...dvec), r = u * dl;
+          const fac = (w * cr) / dl; // u*cr / (u*dl)
+          Gr += fac * F * Math.cos(k * r); Gi += -fac * F * Math.sin(k * r);
+        }
+      }
+      out[0] = Gr; out[1] = Gi; out[2] = 0; out[3] = 0; return;
+    }
+    const d = Math.hypot(x[0] - el.c[0], x[1] - el.c[1], x[2] - el.c[2]), rule = d < 2 * el.L ? TRI7 : d < 5 * el.L ? TRI3 : TRI1;
+    const depth = el.sub || 0;
+    if (d < 1.2 * el.L && depth < (d < 0.4 * el.L ? 4 : 1)) {
+      // split into 4 sub-triangles and integrate each
+      const m = (a, b) => [0, 1, 2].map((r) => (a[r] + b[r]) / 2), V = el.v, m01 = m(V[0], V[1]), m12 = m(V[1], V[2]), m20 = m(V[2], V[0]);
+      const subs = [[V[0], m01, m20], [m01, V[1], m12], [m20, m12, V[2]], [m01, m12, m20]], o = [0, 0, 0, 0];
+      for (const sv of subs) { integ3D({ v: sv, c: [0, 1, 2].map((r) => (sv[0][r] + sv[1][r] + sv[2][r]) / 3), n: el.n, A: el.A / 4, L: el.L / 2, sub: depth + 1 }, x, k, false, o); Gr += o[0]; Gi += o[1]; Hr += o[2]; Hi += o[3]; }
+      out[0] = Gr; out[1] = Gi; out[2] = Hr; out[3] = Hi; return;
+    }
+    const v0 = el.v[0], v1 = el.v[1], v2 = el.v[2];
+    for (let q = 0; q < rule.w.length; q++) {
+      const s = rule.p[q][0], t = rule.p[q][1], w = rule.w[q] * el.A;
+      const rx = v0[0] + s * (v1[0] - v0[0]) + t * (v2[0] - v0[0]) - x[0], ry = v0[1] + s * (v1[1] - v0[1]) + t * (v2[1] - v0[1]) - x[1], rz = v0[2] + s * (v1[2] - v0[2]) + t * (v2[2] - v0[2]) - x[2];
+      const r = Math.hypot(rx, ry, rz), kr = k * r, cs = Math.cos(kr), sn = Math.sin(kr);
+      Gr += (w * F * cs) / r; Gi += (-w * F * sn) / r;
+      const rn = rx * el.n[0] + ry * el.n[1] + rz * el.n[2], f = (w * F * rn) / (r * r * r);
+      // (-1 - i kr) * (cs - i sn)
+      Hr += f * (-cs - kr * sn); Hi += f * (sn - kr * cs);
+    }
+    out[0] = Gr; out[1] = Gi; out[2] = Hr; out[3] = Hi;
+  }
+  function bemSetup(P) {
+    const mesh = makeMesh(Object.assign({}, P.geo, { hole: { on: false } }));
+    const els = bemElements(mesh), dim = mesh.dim;
+    const bcs = mesh.groups.map((g) => (P.bcs && P.bcs[g]) || { type: "rigid" });
+    // CHIEF points: centroids of interior elements spread over the body
+    const chief = [];
+    const nC = Math.max(4, Math.ceil(els.length / 25));
+    const X = mesh.nodes;
+    if (dim === 2) { const st = Math.max(1, Math.floor(mesh.ne / nC)); for (let e = Math.floor(st / 2); e < mesh.ne && chief.length < nC; e += st) { const t = [mesh.tris[3 * e], mesh.tris[3 * e + 1], mesh.tris[3 * e + 2]]; chief.push([(X[2 * t[0]] + X[2 * t[1]] + X[2 * t[2]]) / 3, (X[2 * t[0] + 1] + X[2 * t[1] + 1] + X[2 * t[2] + 1]) / 3, 0]); } }
+    else { const st = Math.max(1, Math.floor(mesh.ne / nC)); for (let e = Math.floor(st / 3); e < mesh.ne && chief.length < nC; e += st) { const c = [0, 0, 0]; for (let a = 0; a < 4; a++) for (let r = 0; r < 3; r++) c[r] += X[3 * mesh.tets[4 * e + a] + r] / 4; chief.push(c); } }
+    // field grid
+    let minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+    mesh.outer.forEach((p) => { minx = Math.min(minx, p[0]); maxx = Math.max(maxx, p[0]); miny = Math.min(miny, p[1]); maxy = Math.max(maxy, p[1]); });
+    const ext = Math.max(maxx - minx, maxy - miny) * (+P.bem?.extent || 1.5);
+    const x0 = minx - ext, x1 = maxx + ext, y0 = miny - ext, y1 = maxy + ext;
+    const nx = dim === 2 ? 81 : 51, ny = Math.max(11, Math.round((nx * (y1 - y0)) / (x1 - x0)));
+    const zf = dim === 3 ? mesh.H / 2 : 0;
+    const gpts = [], gin = [];
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+      const x = x0 + ((x1 - x0) * i) / (nx - 1), y = y0 + ((y1 - y0) * j) / (ny - 1);
+      gpts.push([x, y, zf]); gin.push(inPoly(x, y, mesh.outer) ? 1 : 0);
+    }
+    const gt = [];
+    for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
+      const a = j * nx + i, b = a + 1, c = a + nx + 1, d = a + nx;
+      if (!(gin[a] && gin[b] && gin[c])) gt.push(a, b, c);
+      if (!(gin[a] && gin[c] && gin[d])) gt.push(a, c, d);
+    }
+    // field object: grid plane (+ body surface in 3D)
+    const nG = gpts.length, nS = dim === 3 ? mesh.nn : 0;
+    const pos = new Float32Array(3 * (nG + nS));
+    gpts.forEach((p, i) => { pos[3 * i] = p[0]; pos[3 * i + 1] = p[1]; pos[3 * i + 2] = p[2]; });
+    let tris = gt;
+    if (dim === 3) { for (let i = 0; i < nS; i++) for (let r = 0; r < 3; r++) pos[3 * (nG + i) + r] = mesh.nodes[3 * i + r]; tris = gt.concat(Array.from(mesh.bfaces, (v) => v + nG)); }
+    const nearEl = new Int32Array(gpts.length).fill(-1);
+    gpts.forEach((p, g) => { if (!gin[g]) return; let b = 0, bd = Infinity; els.forEach((el, j) => { const dd = (el.c[0] - p[0]) ** 2 + (el.c[1] - p[1]) ** 2 + (el.c[2] - p[2]) ** 2; if (dd < bd) { bd = dd; b = j; } }); nearEl[g] = b; });
+    const field = { dim, pos, tris: Uint32Array.from(tris), body: mesh.outer, grid: { nG, inside: Uint8Array.from(gin) }, surfStart: dim === 3 ? gt.length / 3 : -1 };
+    const probes = P.probes.map((p) => ({ name: p.name, x: [+p.x, +p.y, dim === 3 ? +p.z || 0 : 0] }));
+    const srcs = (P.sources || []).filter((s) => s.on !== false).map((s) => ({ Q: +s.Q, x: [+s.x, +s.y, dim === 3 ? +s.z || 0 : 0] }));
+    return { mesh, els, bcs, chief, gpts, gin, nearEl, field, probes, srcs, dim };
+  }
+  function greens(dim, k, r) { // returns [re, im]
+    if (dim === 2) { const kr = k * Math.max(r, 1e-12); return [-Y0(kr) / 4, -J0(kr) / 4]; }
+    return [Math.cos(k * r) / (4 * Math.PI * r), -Math.sin(k * r) / (4 * Math.PI * r)];
+  }
+  function bemFRF(P, B, progress) {
+    const { els, bcs, chief, gpts, gin, nearEl, probes, srcs, dim, mesh } = B, N = els.length;
+    const freqs = freqList(P.frf), keep = P.frf.field !== false;
+    const integ = dim === 2 ? integ2D : integ3D, tmp = [0, 0, 0, 0];
+    const inc = P.inc || { on: false };
+    const out = { freqs: Float64Array.from(freqs), probe: probes.map(() => ({ re: new Float64Array(freqs.length), im: new Float64Array(freqs.length) })), values: [] };
+    const nG = gpts.length, nS = dim === 3 ? mesh.nn : 0;
+    freqs.forEach((f, fi) => {
+      const w = TAU * f, m = material(P.mat, f), rho = m.rho0, c0 = m.c0, k = w / c0;
+      const pinc = (x) => {
+        let re = 0, im = 0;
+        if (inc.on) {
+          const th = (+inc.phi * Math.PI) / 180, el = ((+inc.theta || 0) * Math.PI) / 180;
+          const d = dim === 2 ? [Math.cos(th), Math.sin(th), 0] : [Math.cos(th) * Math.cos(el), Math.sin(th) * Math.cos(el), Math.sin(el)];
+          const ph = -k * (d[0] * x[0] + d[1] * x[1] + d[2] * x[2]);
+          re += +inc.A * Math.cos(ph); im += +inc.A * Math.sin(ph);
+        }
+        srcs.forEach((s) => { const g = greens(dim, k, Math.hypot(x[0] - s.x[0], x[1] - s.x[1], x[2] - s.x[2])); re += -w * rho * s.Q * g[1]; im += w * rho * s.Q * g[0]; });
+        return [re, im];
+      };
+      // boundary data q = a + b p
+      const aR = new Float64Array(N), aI = new Float64Array(N), bR = new Float64Array(N), bI = new Float64Array(N);
+      els.forEach((el, j) => {
+        const bc = bcs[el.g];
+        if (bc.type === "velocity") { const ph = ((+bc.phase || 0) * Math.PI) / 180, vr = +bc.vn * Math.cos(ph), vi = +bc.vn * Math.sin(ph); aR[j] = w * rho * vi; aI[j] = -w * rho * vr; }
+        const Z = bcZ(bc, P.mat, f);
+        if (Z) { const y = C.div([1, 0], Z); bR[j] = -w * rho * y[1]; bI[j] = w * rho * y[0]; }
+      });
+      const rows = N + chief.length, Ar = new Float64Array(rows * N), Ai = new Float64Array(rows * N), rr = new Float64Array(rows), ri = new Float64Array(rows);
+      const pts = els.map((e) => e.c).concat(chief);
+      for (let i = 0; i < rows; i++) {
+        const x = pts[i], pi = pinc(x);
+        let sr = pi[0], si = pi[1];
+        for (let j = 0; j < N; j++) {
+          integ(els[j], x, k, i === j, tmp);
+          const [Gr, Gi, Hr, Hi] = tmp, o = i * N + j;
+          Ar[o] = (i === j ? 0.5 : 0) - Hr + (Gr * bR[j] - Gi * bI[j]);
+          Ai[o] = -Hi + (Gr * bI[j] + Gi * bR[j]);
+          sr -= Gr * aR[j] - Gi * aI[j]; si -= Gr * aI[j] + Gi * aR[j];
+        }
+        rr[i] = sr; ri[i] = si;
+      }
+      const [pR, pI] = lsqC(rows, N, Ar, Ai, rr, ri);
+      const qR = new Float64Array(N), qI = new Float64Array(N);
+      for (let j = 0; j < N; j++) { qR[j] = aR[j] + bR[j] * pR[j] - bI[j] * pI[j]; qI[j] = aI[j] + bR[j] * pI[j] + bI[j] * pR[j]; }
+      const evalP = (x) => {
+        const pi = pinc(x); let sr = pi[0], si = pi[1];
+        for (let j = 0; j < N; j++) {
+          integ(els[j], x, k, false, tmp);
+          const [Gr, Gi, Hr, Hi] = tmp;
+          sr += Hr * pR[j] - Hi * pI[j] - (Gr * qR[j] - Gi * qI[j]);
+          si += Hr * pI[j] + Hi * pR[j] - (Gr * qI[j] + Gi * qR[j]);
+        }
+        return [sr, si];
+      };
+      probes.forEach((p, k2) => { const v = evalP(p.x); out.probe[k2].re[fi] = v[0]; out.probe[k2].im[fi] = v[1]; });
+      if (keep) {
+        const re = new Float32Array(nG + nS), im = new Float32Array(nG + nS);
+        for (let g = 0; g < nG; g++) { if (gin[g]) { re[g] = pR[nearEl[g]]; im[g] = pI[nearEl[g]]; continue; } const v = evalP(gpts[g]); re[g] = v[0]; im[g] = v[1]; }
+        if (dim === 2) {
+          // body nodes inside: leave 0 (masked in view)
+        } else {
+          const cnt = new Float32Array(nS);
+          els.forEach((el, j) => el.nodes.forEach((nd) => { re[nG + nd] += pR[j]; im[nG + nd] += pI[j]; cnt[nd]++; }));
+          for (let i = 0; i < nS; i++) if (cnt[i]) { re[nG + i] /= cnt[i]; im[nG + i] /= cnt[i]; }
+        }
+        out.values.push({ re, im });
+      }
+      progress && progress((fi + 1) / freqs.length, "f = " + f.toFixed(1) + " Hz", { f, fi, probe: out.probe.map((p) => [p.re[fi], p.im[fi]]) });
+    });
+    return out;
+  }
+
+  /* ---------------- run all requested studies ---------------- */
+  function run(P, progress) {
+    const studies = [], stamp = P.stamp || Date.now();
+    const meta = (kind, method) => ({ kind, method, dim: P.geo.dim, created: stamp, probes: P.probes.map((p) => ({ name: p.name, x: +p.x, y: +p.y, z: +p.z || 0 })), mat: P.mat.name || P.mat.type });
+    const want = P.run;
+    if (P.geo.domain === "exterior") {
+      if (want.frf) {
+        const B = bemSetup(P);
+        const r = bemFRF(P, B, (fr, msg, live) => progress("frf", fr, msg, live));
+        studies.push(Object.assign(meta("frf", "BEM"), { frf: { freqs: r.freqs, probe: r.probe }, field: Object.assign(B.field, { values: r.values }), nel: B.els.length }));
+      }
+      return studies;
+    }
+    const setup = femSetup(P);
+    const fld = () => fieldOf(setup.mesh);
+    if (want.frf) { const r = femFRF(P, setup, (fr, msg, live) => progress("frf", fr, msg, live)); studies.push(Object.assign(meta("frf", "FEM"), { frf: { freqs: r.freqs, probe: r.probe }, field: Object.assign(fld(), { values: r.values }) })); }
+    if (want.eig) { const r = femEig(P, setup, (fr, msg) => progress("eig", fr, msg)); studies.push(Object.assign(meta("eig", "FEM"), { eig: { freqs: r.freqs }, field: Object.assign(fld(), { values: r.values }) })); }
+    if (want.time) { const r = femTime(P, setup, (fr, msg) => progress("time", fr, msg)); studies.push(Object.assign(meta("time", "FEM"), { time: { t: r.t, probe: r.probe, snapT: r.snapT, dt: r.dt, signal: P.time.signal }, field: Object.assign(fld(), { values: r.values }) })); }
+    return studies;
+  }
+
+  return { J0, J1, Y0, Y1, material, airProps, refProps, makeMesh, mesh2D, mesh3D, outline, parsePoly, inPoly, buildFEM, femSetup, femFRF, femEig, femTime, bemSetup, bemFRF, run, freqList, signal, locate, TAU };
+})();
+if (typeof module !== "undefined") module.exports = Core;
+
+</script>
+<script>
+{
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (v, d = 4) => { if (v == null || !isFinite(v)) return "–"; const a = Math.abs(v); if (a !== 0 && (a < 1e-3 || a >= 1e6)) return v.toExponential(2); return String(+v.toPrecision(d)); };
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+const TAB10 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e377c2", "#7f7f7f", "#bcbd22", "#17becf"];
+const LINEC = ["#0000ff", "#008000", "#ff0000", "#00bfbf", "#bf00bf", "#bfbf00", "#000000", "#ff7f0e"];
+const KINDNAME = { frf: "Frequency response", eig: "Eigenfrequencies", time: "Time domain" };
+
+/* ---------------- project model ---------------- */
+const DEF = () => ({
+  version: 1,
+  info: { name: "Room 2D", engineer: "", location: "", date: today(), comment: "" },
+  geo: { dim: 2, domain: "interior", shape: "rect", Lx: 5, Ly: 4, R: 0.5, cx: 2, cy: 1.5, poly: "0, 0\n4, 0\n4, 3\n2, 4\n0, 3", H: 2.5, h: 0.15, hole: { on: false, cx: 2.5, cy: 2, r: 0.4 } },
+  mat: { type: "air", name: "Air", T: 20, p0: 101325, rho: 1000, c: 1480, eta: 0, sigma: 20000, d: 0.05 },
+  bcs: {},
+  sources: [],
+  inc: { on: false, A: 1, phi: 0, theta: 0 },
+  probes: [],
+  run: { frf: true, eig: false, time: false },
+  frf: { f0: 20, f1: 200, n: 91, spacing: "lin", field: true },
+  eig: { n: 12, fs: 0 },
+  time: { tend: 0.05, dt: 0, snaps: 120, signal: { type: "burst", f0: 100, cycles: 4 } },
+  bem: { extent: 1.5 },
+  ui: { page: "project", sel: null, res: { view: "resp", q: "spl", band: "narrow", wt: "Z", idx: 0, t: 0, cmap: "auto", disp: "surface", layer: 0.5, anim: false } },
+});
+const merge = (a, b) => { for (const k in b) { if (b[k] && typeof b[k] === "object" && !Array.isArray(b[k]) && a[k] && typeof a[k] === "object") merge(a[k], b[k]); else a[k] = b[k]; } return a; };
+const EXAMPLES = [
+  { name: "Room 2D – modes and response", p: {
+    info: { name: "Room 2D", comment: "5 × 4 m room section. One absorbing wall (α = 0.3), point source in a corner. Frequency response 20–200 Hz and the first 12 room modes." },
+    geo: { dim: 2, domain: "interior", shape: "rect", Lx: 5, Ly: 4, h: 0.15 },
+    bcs: { "x = Lx": { type: "absorption", alpha: 0.3 } },
+    sources: [{ name: "S1", x: 0.6, y: 0.7, z: 1, Q: 0.001, on: true }],
+    probes: [{ name: "P1", x: 4.3, y: 3.4, z: 1.2 }, { name: "P2", x: 2.5, y: 2.0, z: 1.2 }],
+    run: { frf: true, eig: true, time: false }, frf: { f0: 20, f1: 200, n: 91, spacing: "lin" }, eig: { n: 12, fs: 0 } } },
+  { name: "Expansion chamber muffler 2D", p: {
+    info: { name: "Muffler 2D", comment: "Expansion chamber, 50 mm pipes. Piston at the inlet (Edge 12), anechoic outlet (Edge 6). Frequency response and a 3-cycle tone burst at 800 Hz." },
+    geo: { dim: 2, domain: "interior", shape: "polygon", h: 0.02, poly: "0, -0.025\n0.3, -0.025\n0.3, -0.15\n0.8, -0.15\n0.8, -0.025\n1.1, -0.025\n1.1, 0.025\n0.8, 0.025\n0.8, 0.15\n0.3, 0.15\n0.3, 0.025\n0, 0.025" },
+    bcs: { "Edge 12": { type: "velocity", vn: 0.01, phase: 0 }, "Edge 6": { type: "radiation" } },
+    sources: [], probes: [{ name: "Inlet", x: 0.1, y: 0, z: 0 }, { name: "Outlet", x: 1.0, y: 0, z: 0 }],
+    run: { frf: true, eig: false, time: true }, frf: { f0: 50, f1: 2000, n: 120, spacing: "lin" },
+    time: { tend: 0.008, dt: 0, snaps: 160, signal: { type: "burst", f0: 800, cycles: 3 } } } },
+  { name: "Shoebox room 3D", p: {
+    info: { name: "Shoebox room 3D", comment: "4 × 3 × 2.5 m room. Absorbing ceiling (α = 0.5), source near a corner, listener at the opposite side." },
+    geo: { dim: 3, domain: "interior", shape: "rect", Lx: 4, Ly: 3, H: 2.5, h: 0.3 },
+    bcs: { "z = H": { type: "absorption", alpha: 0.5 } },
+    sources: [{ name: "S1", x: 0.5, y: 0.5, z: 0.5, Q: 0.001, on: true }],
+    probes: [{ name: "Listener", x: 3.2, y: 2.2, z: 1.2 }],
+    run: { frf: true, eig: true, time: false }, frf: { f0: 20, f1: 150, n: 66, spacing: "lin" }, eig: { n: 15, fs: 0 } } },
+  { name: "Scattering by a cylinder 2D (BEM)", p: {
+    info: { name: "Cylinder scattering", comment: "Rigid cylinder, radius 0.5 m, in a plane wave travelling in +x. Result points in front and in the shadow." },
+    geo: { dim: 2, domain: "exterior", shape: "circle", R: 0.5, h: 0.04, hole: { on: false } },
+    bcs: {}, sources: [], inc: { on: true, A: 1, phi: 0, theta: 0 },
+    probes: [{ name: "Front", x: -1, y: 0, z: 0 }, { name: "Shadow", x: 1.5, y: 0, z: 0 }],
+    run: { frf: true, eig: false, time: false }, frf: { f0: 50, f1: 1000, n: 40, spacing: "log" } } },
+  { name: "Loudspeaker cabinet 3D (BEM)", p: {
+    info: { name: "Loudspeaker cabinet", comment: "0.3 × 0.25 × 0.4 m closed box. The front baffle (y = 0) vibrates with 1 cm/s. Result points 1 m in front and 1 m to the side." },
+    geo: { dim: 3, domain: "exterior", shape: "rect", Lx: 0.3, Ly: 0.25, H: 0.4, h: 0.05, hole: { on: false } },
+    bcs: { "y = 0": { type: "velocity", vn: 0.01, phase: 0 } }, sources: [], inc: { on: false, A: 1, phi: 0, theta: 0 },
+    probes: [{ name: "Front 1 m", x: 0.15, y: -1, z: 0.2 }, { name: "Side 1 m", x: 1.3, y: 0.125, z: 0.2 }],
+    run: { frf: true, eig: false, time: false }, frf: { f0: 50, f1: 1000, n: 25, spacing: "log" } } },
+];
+const exProject = (i) => { const p = merge(DEF(), clone(EXAMPLES[i].p)); return p; };
+
+let S = exProject(0), studies = [], mesh = null, dirty = false, studySeq = 1;
+const LSKEY = "sienna.project.v1";
+
+/* ---------------- binding ---------------- */
+const getP = (path, o = S) => path.split(".").reduce((a, k) => (a == null ? a : a[k]), o);
+const setP = (path, v) => { const ks = path.split("."); let o = S; for (let i = 0; i < ks.length - 1; i++) { if (o[ks[i]] == null) o[ks[i]] = {}; o = o[ks[i]]; } o[ks[ks.length - 1]] = v; };
+const showFns = new Map();
+function refreshShow() {
+  $$("[data-show]").forEach((e) => { let f = showFns.get(e.dataset.show); if (!f) { f = new Function("S", "return (" + e.dataset.show + ")"); showFns.set(e.dataset.show, f); } let ok = false; try { ok = f(S); } catch (_) {} e.hidden = !ok; });
+}
+function syncInputs() {
+  $$("[data-bind]").forEach((e) => { if (e === document.activeElement) return; const v = getP(e.dataset.bind); if (e.type === "checkbox") e.checked = !!v; else e.value = v == null ? "" : v; });
+  refreshShow();
+}
+function readVal(e) { if (e.type === "checkbox") return e.checked; if (e.type === "number" || e.type === "range" || e.dataset.num) { const v = parseFloat(e.value); return isFinite(v) ? v : 0; } return e.value; }
+document.addEventListener("input", (e) => {
+  const t = e.target;
+  if (t.dataset.bind) { setP(t.dataset.bind, readVal(t)); changed(t.dataset.bind); }
+  else if (t.dataset.bc) { bcSet(t.dataset.bc, t.type === "number" ? (isFinite(parseFloat(t.value)) ? parseFloat(t.value) : 0) : t.value); }
+});
+document.addEventListener("change", (e) => { const t = e.target; if (t.tagName === "SELECT" && t.dataset.bind) { setP(t.dataset.bind, readVal(t)); changed(t.dataset.bind); } });
+
+let saveT = 0;
+function changed(path) {
+  if (!path.startsWith("ui.")) { dirty = true; updTitle(); }
+  refreshShow();
+  clearTimeout(saveT); saveT = setTimeout(persist, 400);
+  if (path.startsWith("geo.")) { scheduleMesh(); if (path === "geo.domain" || path === "geo.dim") { calcInfo(); } }
+  if (path.startsWith("mat.")) { matPanel(); geoStats(); }
+  if (path.startsWith("frf.") || path.startsWith("eig.") || path.startsWith("time.") || path.startsWith("run.")) calcInfo();
+  if (path.startsWith("info.")) projPanel();
+  if (path.startsWith("inc.")) drawBc();
+  if (path.startsWith("probes.") || path.startsWith("sources.")) { drawBc(); drawGeo(); probeCheck(); }
+  if (path.startsWith("ui.res.")) { if (path === "ui.res.view" || path === "ui.res.q") fieldSel(); plotResults(); }
+}
+function persist() { try { localStorage.setItem(LSKEY, JSON.stringify(S)); } catch (_) {} }
+function updTitle() { $("#wintitle").textContent = (S.info.name || "Untitled") + (dirty ? "*" : "") + " – Sienna"; }
+
+/* ---------------- modal ---------------- */
+function modal(title, html) { $("#mTitle").textContent = title; $("#mBody").innerHTML = html; $("#modal").hidden = false; return $("#mBody"); }
+$("#mClose").onclick = () => ($("#modal").hidden = true);
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") $("#modal").hidden = true; });
+addEventListener("keydown", (e) => { if (e.key === "Escape") $("#modal").hidden = true; });
+async function copyText(txt, title) {
+  try { await navigator.clipboard.writeText(txt); toast("Copied to the clipboard"); }
+  catch (_) { const b = modal(title || "Copy", '<p>Select the text and copy it.</p><textarea rows="14" style="width:100%;font-family:Consolas,monospace"></textarea>'); b.querySelector("textarea").value = txt; b.querySelector("textarea").select(); }
+}
+function toast(msg) { const st = $("#stMesh"), old = st.textContent; st.textContent = msg; setTimeout(() => { if (st.textContent === msg) geoStats(); }, 1800); }
+
+/* ---------------- colour maps ---------------- */
+const CMAPS = {
+  viridis: ["#440154", "#482878", "#3e4989", "#31688e", "#26828e", "#1f9e89", "#35b779", "#6ece58", "#b5de2b", "#fde725"],
+  jet: ["#00007f", "#0000ff", "#007fff", "#00ffff", "#7fff7f", "#ffff00", "#ff7f00", "#ff0000", "#7f0000"],
+  coolwarm: ["#3b4cc0", "#6282ea", "#8db0fe", "#b8d0f9", "#dddddd", "#f5c4ac", "#f49a7b", "#de604d", "#b40426"],
+  grey: ["#111111", "#f4f4f4"],
+};
+const LUTS = {};
+function lut(name) {
+  if (LUTS[name]) return LUTS[name];
+  const st = CMAPS[name].map((h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]), L = new Uint8Array(256 * 3);
+  for (let i = 0; i < 256; i++) { const t = (i / 255) * (st.length - 1), k = Math.min(st.length - 2, Math.floor(t)), f = t - k; for (let c = 0; c < 3; c++) L[3 * i + c] = Math.round(st[k][c] * (1 - f) + st[k + 1][c] * f); }
+  return (LUTS[name] = L);
+}
+const hexRGB = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+const cprobe = document.createElement("i"); cprobe.style.display = "none"; document.body.appendChild(cprobe);
+const css = (v) => { cprobe.style.color = "var(" + v + ")"; return getComputedStyle(cprobe).color || "#000"; };
+const rgbOf = (v) => { const m = css(v).match(/[\d.]+/g) || [0, 0, 0]; return [+m[0], +m[1], +m[2]]; };
+function niceTicks(a, b, n = 6) {
+  const span = b - a; if (!(span > 0) || !isFinite(span)) return [a];
+  const s0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(s0))), r = s0 / mag, step = (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * mag, t = [];
+  for (let v = Math.ceil(a / step - 1e-9) * step; v <= b + step * 1e-9; v += step) t.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
+  return t;
+}
+const SUP = { "-": "⁻", 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+const tickLabel = (v) => { const a = Math.abs(v); return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(1) : String(+v.toPrecision(6)); };
+
+/* ---------------- toolbar icons ---------------- */
+const ICON = {
+  home: '<svg viewBox="0 0 24 24"><path d="M3 11L12 3l9 8v10h-6v-6H9v6H3z" fill="currentColor"/></svg>',
+  pan: '<svg viewBox="0 0 24 24"><path d="M12 2l3.5 4H13v5h5V8.5L22 12l-4 3.5V13h-5v5h2.5L12 22l-3.5-4H11v-5H6v2.5L2 12l4-3.5V11h5V6H8.5z" fill="currentColor"/></svg>',
+  zoom: '<svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M15 15l6.5 6.5" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>',
+  rot: '<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="M16 1l5 4-6 2z" fill="currentColor"/><path d="M12 8l4 2.2v4.6L12 17l-4-2.2v-4.6z" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  mesh: '<svg viewBox="0 0 24 24"><path d="M3 3h18v18H3zM3 3l18 18M12 3v18M3 12h18M12 3l9 9M3 12l9 9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>',
+  lines: '<svg viewBox="0 0 24 24"><path d="M3 20V4M3 20h18" stroke="currentColor" stroke-width="2" fill="none"/><path d="M5 16l5-6 4 4 6-8" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M3 3h15l3 3v15H3z" fill="currentColor"/><rect x="7" y="4" width="9" height="5" fill="var(--fig)"/><rect x="6" y="13" width="12" height="7" fill="var(--fig)"/></svg>',
+};
+function toolbar(host, items) {
+  host.innerHTML = items.map((it) => (it.readout ? '<span class="rd"></span>' : '<button title="' + esc(it.title) + '" aria-label="' + esc(it.title) + '" data-k="' + it.k + '">' + ICON[it.icon] + "</button>")).join("");
+  items.forEach((it) => { if (!it.readout) host.querySelector('[data-k="' + it.k + '"]').onclick = (e) => it.fn(e.currentTarget); });
+  return { rd: host.querySelector(".rd"), btn: (k) => host.querySelector('[data-k="' + k + '"]') };
+}
+
+/* ---------------- matplotlib-style 2D plot ---------------- */
+class Plot {
+  constructor(host, tbHost) {
+    this.host = host; this.cv = host.querySelector("canvas"); this.ctx = this.cv.getContext("2d");
+    this.series = []; this.o = {}; this.view = null; this.mode = null; this.drag = null;
+    this.tb = toolbar(tbHost, [
+      { k: "home", icon: "home", title: "Reset original view", fn: () => { this.view = null; this.draw(); } },
+      { k: "pan", icon: "pan", title: "Pan (drag)", fn: () => this.setMode("pan") },
+      { k: "zoom", icon: "zoom", title: "Zoom to rectangle (drag)", fn: () => this.setMode("zoom") },
+      { k: "lines", icon: "lines", title: "Show markers", fn: (b) => { this.markers = !this.markers; b.classList.toggle("on", this.markers); this.draw(); } },
+      { k: "save", icon: "save", title: "Save figure / data", fn: () => this.save() },
+      { readout: true },
+    ]);
+    this.markers = true; this.tb.btn("lines").classList.add("on");
+    this.ro = new ResizeObserver(() => this.draw()); this.ro.observe(this.cv);
+    const xy = (e) => { const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    this.cv.addEventListener("pointerdown", (e) => { if (!this.mode || !this.ax) return; this.cv.setPointerCapture(e.pointerId); const p = xy(e); this.drag = { p, v: Object.assign({}, this.cur) }; });
+    this.cv.addEventListener("pointermove", (e) => {
+      const p = xy(e);
+      if (this.ax && this.inAx(p)) { const d = this.inv(p); this.tb.rd.textContent = (this.o.xlabel || "x").split(" [")[0] + " = " + fmt(d[0], 4) + "   " + (this.o.ylabel || "y").split(" [")[0] + " = " + fmt(d[1], 4); }
+      if (!this.drag) return;
+      if (this.mode === "pan") {
+        const a = this.ax, v = this.drag.v, dx = ((p[0] - this.drag.p[0]) / a.w) * (v.x1 - v.x0), dy = ((p[1] - this.drag.p[1]) / a.h) * (v.y1 - v.y0);
+        this.view = { x0: v.x0 - dx, x1: v.x1 - dx, y0: v.y0 + dy, y1: v.y1 + dy }; this.draw();
+      } else { this.drag.q = p; this.draw(); }
+    });
+    this.cv.addEventListener("pointerup", (e) => {
+      if (this.drag && this.mode === "zoom" && this.drag.q) {
+        const a = this.inv(this.drag.p, true), b = this.inv(this.drag.q, true);
+        if (Math.abs(this.drag.q[0] - this.drag.p[0]) > 5 && Math.abs(this.drag.q[1] - this.drag.p[1]) > 5)
+          this.view = { x0: Math.min(a[0], b[0]), x1: Math.max(a[0], b[0]), y0: Math.min(a[1], b[1]), y1: Math.max(a[1], b[1]) };
+      }
+      this.drag = null; this.draw();
+    });
+  }
+  setMode(m) { this.mode = this.mode === m ? null : m; ["pan", "zoom"].forEach((k) => this.tb.btn(k).classList.toggle("on", this.mode === k)); this.cv.style.cursor = this.mode === "pan" ? "move" : this.mode === "zoom" ? "crosshair" : ""; }
+  set(series, o = {}) { this.series = series; if (!o.keepView) this.view = null; this.o = o; this.draw(); }
+  inAx(p) { const a = this.ax; return p[0] >= a.x && p[0] <= a.x + a.w && p[1] >= a.y && p[1] <= a.y + a.h; }
+  inv(p, raw) { const a = this.ax, v = this.cur; let x = v.x0 + ((p[0] - a.x) / a.w) * (v.x1 - v.x0); let y = v.y1 - ((p[1] - a.y) / a.h) * (v.y1 - v.y0); if (!raw && this.o.xlog) x = Math.pow(10, x); if (!raw && this.o.ylog) y = Math.pow(10, y); return [x, y]; }
+  auto() {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    const X = (v) => (this.o.xlog ? Math.log10(v) : v), Yf = (v) => (this.o.ylog ? Math.log10(v) : v);
+    this.series.forEach((s) => { for (let i = 0; i < s.x.length; i++) { const x = X(s.x[i]); if (isFinite(x)) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); } const yy = Yf(s.y[i]); if (s.kind !== "vline" && isFinite(yy)) { y0 = Math.min(y0, yy); y1 = Math.max(y1, yy); } } });
+    if (!isFinite(x0)) { x0 = 0; x1 = 1; }
+    if (!isFinite(y0)) { y0 = 0; y1 = 1; }
+    if (this.o.ylim) { y0 = this.o.ylim[0]; y1 = this.o.ylim[1]; }
+    if (x1 - x0 < 1e-12) { x0 -= 0.5; x1 += 0.5; }
+    if (y1 - y0 < 1e-12) { const m = Math.abs(y0) || 1; y0 -= 0.1 * m; y1 += 0.1 * m; }
+    const my = (y1 - y0) * 0.06; if (!this.o.ylim) { y0 -= my; y1 += my; }
+    if (!this.o.xlog) { const mx = (x1 - x0) * 0.02; x0 -= mx; x1 += mx; }
+    return { x0, x1, y0, y1 };
+  }
+  draw() {
+    if (this._raf) return;
+    this._raf = requestAnimationFrame(() => { this._raf = 0; this._draw(); });
+  }
+  _draw() {
+    const cv = this.cv, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const dpr = devicePixelRatio || 1; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const g = this.ctx; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const fig = css("--fig"), face = css("--face"), grid = css("--grid"), axis = css("--axis");
+    g.fillStyle = fig; g.fillRect(0, 0, W, H);
+    const a = (this.ax = { x: 66, y: 14, w: Math.max(40, W - 66 - 18), h: Math.max(40, H - 14 - 50) });
+    const v = (this.cur = this.view || this.auto());
+    const sx = (x) => a.x + ((x - v.x0) / (v.x1 - v.x0)) * a.w, syl = (y) => a.y + a.h - ((y - v.y0) / (v.y1 - v.y0)) * a.h, sy = (y) => syl(this.o.ylog ? Math.log10(y) : y);
+    g.fillStyle = face; g.fillRect(a.x, a.y, a.w, a.h);
+    g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif'; g.fillStyle = axis; g.strokeStyle = grid; g.lineWidth = 1;
+    // x ticks
+    const xt = [];
+    if (this.o.xlog) {
+      const d0 = Math.floor(v.x0), d1 = Math.ceil(v.x1), majors = [];
+      for (let d = d0; d <= d1; d++) for (let m = 1; m < 10; m++) { const lv = d + Math.log10(m); if (lv >= v.x0 && lv <= v.x1) { xt.push({ p: lv, major: m === 1, m, d }); if (m === 1) majors.push(lv); } }
+      const labelMinor = majors.length < 3;
+      xt.forEach((t) => { t.label = t.major ? "10" + String(t.d).split("").map((c) => SUP[c]).join("") : labelMinor && (t.m === 2 || t.m === 5) ? String(+(t.m * Math.pow(10, t.d)).toPrecision(6)) : ""; });
+    } else niceTicks(v.x0, v.x1, Math.max(3, Math.round(a.w / 90))).forEach((t) => xt.push({ p: t, major: true, label: tickLabel(t) }));
+    xt.forEach((t) => { const x = Math.round(sx(t.p)) + 0.5; g.globalAlpha = t.major ? 1 : 0.55; g.beginPath(); g.moveTo(x, a.y); g.lineTo(x, a.y + a.h); g.stroke(); g.globalAlpha = 1; g.beginPath(); g.moveTo(x, a.y + a.h); g.lineTo(x, a.y + a.h + (t.major ? 5 : 3)); g.strokeStyle = axis; g.stroke(); g.strokeStyle = grid; if (t.label) { g.textAlign = "center"; g.textBaseline = "top"; g.fillText(t.label, x, a.y + a.h + 7); } });
+    let yt = niceTicks(v.y0, v.y1, Math.max(3, Math.round(a.h / 45)));
+    if (this.o.ylog) { yt = []; for (let d = Math.floor(v.y0); d <= Math.ceil(v.y1); d++) if (d >= v.y0 && d <= v.y1) yt.push(Math.pow(10, d)); }
+    yt.forEach((t) => { const y = Math.round(sy(t)) + 0.5; g.beginPath(); g.moveTo(a.x, y); g.lineTo(a.x + a.w, y); g.stroke(); g.beginPath(); g.moveTo(a.x - 5, y); g.lineTo(a.x, y); g.strokeStyle = axis; g.stroke(); g.strokeStyle = grid; g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(tickLabel(t), a.x - 8, y); });
+    // series
+    g.save(); g.beginPath(); g.rect(a.x, a.y, a.w, a.h); g.clip();
+    const X = (x) => sx(this.o.xlog ? Math.log10(x) : x);
+    this.series.forEach((s) => {
+      g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = s.lw || 1.5; g.setLineDash(s.dash || []);
+      if (s.kind === "vline") {
+        s.x.forEach((x, i) => { const px = Math.round(X(x)) + 0.5; g.beginPath(); g.moveTo(px, a.y); g.lineTo(px, a.y + a.h); g.stroke(); if (s.labels) { g.save(); g.setLineDash([]); g.textAlign = "left"; g.textBaseline = "top"; g.fillText(s.labels[i], px + 3, a.y + 4 + (i % 3) * 13); g.restore(); } });
+        g.setLineDash([]); return;
+      }
+      g.beginPath(); let pen = false;
+      for (let i = 0; i < s.x.length; i++) { const px = X(s.x[i]), py = sy(s.y[i]); if (!isFinite(py) || !isFinite(px)) { pen = false; continue; } if (s.kind === "step" && pen) { g.lineTo(px, g._ly); } pen ? g.lineTo(px, py) : g.moveTo(px, py); g._ly = py; pen = true; }
+      g.stroke(); g.setLineDash([]);
+      if (this.markers && s.x.length <= 140 && s.marker !== false) for (let i = 0; i < s.x.length; i++) { const px = X(s.x[i]), py = sy(s.y[i]); if (isFinite(py)) { g.beginPath(); g.arc(px, py, 3, 0, 7); g.fill(); } }
+    });
+    // zoom rectangle
+    if (this.drag && this.drag.q && this.mode === "zoom") { g.setLineDash([4, 3]); g.strokeStyle = axis; g.lineWidth = 1; const p = this.drag.p, q = this.drag.q; g.strokeRect(p[0], p[1], q[0] - p[0], q[1] - p[1]); g.setLineDash([]); }
+    g.restore();
+    g.strokeStyle = axis; g.lineWidth = 1; g.strokeRect(a.x + 0.5, a.y + 0.5, a.w, a.h);
+    g.fillStyle = axis; g.textAlign = "center"; g.textBaseline = "bottom"; g.fillText(this.o.xlabel || "", a.x + a.w / 2, H - 4);
+    g.save(); g.translate(14, a.y + a.h / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle"; g.fillText(this.o.ylabel || "", 0, 0); g.restore();
+    // legend
+    const leg = this.series.filter((s) => s.label);
+    if (leg.length) {
+      g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif';
+      const lw = Math.min(a.w - 20, Math.max(...leg.map((s) => g.measureText(s.label).width)) + 48), lh = 17 * Math.min(leg.length, 14) + 8;
+      const lx = this.o.legendRight ? a.x + a.w - lw - 8 : a.x + 8, ly = a.y + 8;
+      g.fillStyle = fig; g.globalAlpha = 0.88; g.fillRect(lx, ly, lw, lh); g.globalAlpha = 1; g.strokeStyle = grid; g.strokeRect(lx + 0.5, ly + 0.5, lw, lh);
+      leg.slice(0, 14).forEach((s, i) => {
+        const y = ly + 12 + i * 17; g.strokeStyle = s.color; g.fillStyle = s.color; g.lineWidth = 1.5; g.setLineDash(s.dash || []);
+        g.beginPath(); g.moveTo(lx + 8, y); g.lineTo(lx + 34, y); g.stroke(); g.setLineDash([]);
+        if (this.markers && s.marker !== false && s.kind !== "vline") { g.beginPath(); g.arc(lx + 21, y, 3, 0, 7); g.fill(); }
+        g.fillStyle = axis; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText(s.label, lx + 40, y);
+      });
+    }
+    if (this.o.empty) { g.fillStyle = css("--mute"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(this.o.empty, a.x + a.w / 2, a.y + a.h / 2); }
+  }
+  csv() {
+    const lines = [];
+    this.series.filter((s) => s.kind !== "vline" || s.x.length).forEach((s) => { lines.push("# " + (s.label || "series")); lines.push((this.o.xlabel || "x") + "," + (this.o.ylabel || "y")); for (let i = 0; i < s.x.length; i++) lines.push(s.x[i] + "," + (s.kind === "vline" ? "" : s.y[i])); lines.push(""); });
+    return lines.join("\n");
+  }
+  save() { saveDialog(this.cv, () => this.csv()); }
+}
+function saveDialog(cv, csvFn) {
+  const b = modal("Save figure", '<p>Right-click the image and choose “Save image as…”, or copy the data as CSV.</p><img alt="Figure"><div class="btns"><button class="b" id="sdCopy">Copy data (CSV)</button></div>');
+  b.querySelector("img").src = cv.toDataURL("image/png");
+  b.querySelector("#sdCopy").onclick = () => copyText(csvFn(), "Data (CSV)");
+}
+
+/* ---------------- field / mesh viewer with a small software rasteriser ---------------- */
+class View {
+  constructor(host, tbHost, opts = {}) {
+    this.host = host; this.cv = host.querySelector("canvas"); this.ctx = this.cv.getContext("2d"); this.sc = null; this.cam = null; this.edges = opts.edges !== false; this.onPick = null; this.mode = "rot";
+    this.tb = toolbar(tbHost, [
+      { k: "home", icon: "home", title: "Reset view", fn: () => { this.home(); this.draw(); } },
+      { k: "rot", icon: "rot", title: "Rotate (3D, drag)", fn: () => this.setMode("rot") },
+      { k: "pan", icon: "pan", title: "Pan (drag)", fn: () => this.setMode("pan") },
+      { k: "zoom", icon: "zoom", title: "Zoom in (mouse wheel zooms too)", fn: () => { this.cam.zoom *= 1.25; this.draw(); } },
+      { k: "mesh", icon: "mesh", title: "Show mesh edges", fn: (b) => { this.edges = !this.edges; b.classList.toggle("on", this.edges); this.draw(); } },
+      { k: "save", icon: "save", title: "Save image / data", fn: () => saveDialog(this.cv, () => (this.csv ? this.csv() : "")) },
+      { readout: true },
+    ]);
+    this.tb.btn("mesh").classList.toggle("on", this.edges); this.setMode("rot");
+    new ResizeObserver(() => this.draw()).observe(this.cv);
+    const xy = (e) => { const r = this.cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    this.cv.addEventListener("pointerdown", (e) => { if (!this.cam) return; this.cv.setPointerCapture(e.pointerId); this.drag = { p: xy(e), s: xy(e), b: e.button, sh: e.shiftKey }; });
+    this.cv.addEventListener("pointermove", (e) => {
+      const p = xy(e);
+      if (this.sc && this.sc.dim === 2 && this.T) { const w = this.T.inv(p); this.tb.rd.textContent = "x = " + fmt(w[0], 4) + " m   y = " + fmt(w[1], 4) + " m"; }
+      if (!this.drag) return;
+      const dx = p[0] - this.drag.p[0], dy = p[1] - this.drag.p[1]; this.drag.p = p;
+      const rot = this.sc.dim === 3 && this.mode === "rot" && this.drag.b === 0 && !this.drag.sh;
+      if (rot) { this.cam.yaw += dx * 0.01; this.cam.pitch = Math.max(-1.55, Math.min(1.55, this.cam.pitch + dy * 0.01)); }
+      else { this.cam.px += dx; this.cam.py += dy; }
+      this.draw();
+    });
+    this.cv.addEventListener("pointerup", (e) => { const d = this.drag; this.drag = null; if (d && Math.hypot(d.p[0] - d.s[0], d.p[1] - d.s[1]) < 4 && this.onPick) { const g = this.pick(xy(e)); if (g != null) this.onPick(g); } });
+    this.cv.addEventListener("wheel", (e) => {
+      if (!this.cam) return; e.preventDefault();
+      const f = Math.exp(-e.deltaY * 0.0015), p = xy(e), c = this.center();
+      this.cam.px = p[0] - c[0] - (p[0] - c[0] - this.cam.px) * f; this.cam.py = p[1] - c[1] - (p[1] - c[1] - this.cam.py) * f; this.cam.zoom *= f; this.draw();
+    }, { passive: false });
+    this.cv.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  setMode(m) { this.mode = m; ["rot", "pan"].forEach((k) => this.tb.btn(k).classList.toggle("on", this.mode === k)); }
+  set(sc, keep) { const re = !keep || !this.cam || !this.sc || this.sc.dim !== sc.dim || this.sc.key !== sc.key; this.sc = sc; if (re) this.home(); this.tb.btn("rot").hidden = sc.dim !== 3; this.draw(); }
+  home() {
+    const P = this.sc.pos; let mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < P.length; i += 3) for (let r = 0; r < 3; r++) { mn[r] = Math.min(mn[r], P[i + r]); mx[r] = Math.max(mx[r], P[i + r]); }
+    (this.sc.extra || []).forEach((p) => { for (let r = 0; r < 3; r++) { mn[r] = Math.min(mn[r], p[r]); mx[r] = Math.max(mx[r], p[r]); } });
+    this.cam = { c: [0, 1, 2].map((r) => (mn[r] + mx[r]) / 2), size: [0, 1, 2].map((r) => mx[r] - mn[r]), yaw: -0.65, pitch: 0.5, zoom: 1, px: 0, py: 0 };
+  }
+  area() { const W = this.cv.clientWidth, H = this.cv.clientHeight, cb = this.sc && this.sc.vals ? 108 : 14; return this.sc && this.sc.dim === 2 ? { x: 62, y: 12, w: Math.max(20, W - 62 - cb), h: Math.max(20, H - 12 - 44) } : { x: 8, y: 8, w: Math.max(20, W - 8 - cb), h: Math.max(20, H - 16) }; }
+  center() { const a = this.area(); return [a.x + a.w / 2, a.y + a.h / 2]; }
+  transform() {
+    const a = this.area(), cam = this.cam, c = cam.c, cx = a.x + a.w / 2 + cam.px, cy = a.y + a.h / 2 + cam.py;
+    if (this.sc.dim === 2) {
+      const s = Math.min(a.w / Math.max(cam.size[0], 1e-9), a.h / Math.max(cam.size[1], 1e-9)) * 0.92 * cam.zoom;
+      return { s, f: (x, y, z) => [cx + (x - c[0]) * s, cy - (y - c[1]) * s, 0], inv: (p) => [(p[0] - cx) / s + c[0], -(p[1] - cy) / s + c[1]] };
+    }
+    const R = Math.hypot(...cam.size) || 1, s = (Math.min(a.w, a.h) / R) * 0.95 * cam.zoom, cyw = Math.cos(cam.yaw), syw = Math.sin(cam.yaw), cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+    const rot = (x, y, z) => { const x1 = cyw * x - syw * y, y1 = syw * x + cyw * y; return [x1, z * cp + y1 * sp, -y1 * cp + z * sp]; };
+    return { s, rot, f: (x, y, z) => { const v = rot(x - c[0], y - c[1], z - c[2]); return [cx + v[0] * s, cy - v[1] * s, v[2]]; } };
+  }
+  draw() { if (this._raf) return; this._raf = requestAnimationFrame(() => { this._raf = 0; if (this.sc) this._draw(); }); }
+  _draw() {
+    const cv = this.cv, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+    const dpr = Math.min(2, devicePixelRatio || 1), DW = Math.round(W * dpr), DH = Math.round(H * dpr); cv.width = DW; cv.height = DH;
+    const g = this.ctx, sc = this.sc, T = (this.T = this.transform()), fig = rgbOf("--fig");
+    const P = sc.pos, n = P.length / 3, Sx = new Float32Array(n), Sy = new Float32Array(n), Sz = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const p = T.f(P[3 * i], P[3 * i + 1], P[3 * i + 2]); Sx[i] = p[0] * dpr; Sy[i] = p[1] * dpr; Sz[i] = p[2]; }
+    const img = g.createImageData(DW, DH), D = img.data, zb = new Float32Array(DW * DH).fill(-Infinity), idb = (this.idb = new Int32Array(DW * DH).fill(-1));
+    for (let i = 0; i < DW * DH; i++) { D[4 * i] = fig[0]; D[4 * i + 1] = fig[1]; D[4 * i + 2] = fig[2]; D[4 * i + 3] = 255; }
+    if (sc.dim === 2) { // axes face
+      const a = this.area(), face = rgbOf("--face");
+      for (let y = Math.round(a.y * dpr); y < Math.round((a.y + a.h) * dpr); y++) for (let x = Math.round(a.x * dpr); x < Math.round((a.x + a.w) * dpr); x++) { const k = 4 * (y * DW + x); D[k] = face[0]; D[k + 1] = face[1]; D[k + 2] = face[2]; }
+    }
+    const L = sc.vals ? lut(sc.cmap || "viridis") : null, vmin = sc.vmin, vr = sc.vmax - sc.vmin || 1, V = sc.vals, TC = sc.triColor, tris = sc.tris, nt = tris.length / 3, ew = this.edges && sc.edgesOK !== false ? 0.6 * dpr : -1;
+    const clip = sc.dim === 2 ? (() => { const a = this.area(); return [a.x * dpr, a.y * dpr, (a.x + a.w) * dpr, (a.y + a.h) * dpr]; })() : [0, 0, DW, DH];
+    for (let t = 0; t < nt; t++) {
+      const i0 = tris[3 * t], i1 = tris[3 * t + 1], i2 = tris[3 * t + 2];
+      const x0 = Sx[i0], y0 = Sy[i0], x1 = Sx[i1], y1 = Sy[i1], x2 = Sx[i2], y2 = Sy[i2];
+      const ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
+      if (Math.abs(ar) < 1e-9) continue;
+      let shade = 1;
+      if (sc.dim === 3) {
+        // facing: screen y is flipped, so a CCW (outward) triangle facing the viewer has ar < 0
+        const front = ar < 0, cull = sc.cullT ? sc.cullT[t] : sc.cull;
+        if (cull === "front" && front) continue;
+        if (cull === "back" && !front) continue;
+        const ux = P[3 * i1] - P[3 * i0], uy = P[3 * i1 + 1] - P[3 * i0 + 1], uz = P[3 * i1 + 2] - P[3 * i0 + 2], vx = P[3 * i2] - P[3 * i0], vy = P[3 * i2 + 1] - P[3 * i0 + 1], vz = P[3 * i2 + 2] - P[3 * i0 + 2];
+        const nr = T.rot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx), nl = Math.hypot(...nr) || 1;
+        shade = 0.62 + 0.38 * Math.abs(nr[2] / nl) + 0.08 * (nr[1] / nl);
+      }
+      const minx = Math.max(clip[0], Math.floor(Math.min(x0, x1, x2))), maxx = Math.min(clip[2] - 1, Math.ceil(Math.max(x0, x1, x2))), miny = Math.max(clip[1], Math.floor(Math.min(y0, y1, y2))), maxy = Math.min(clip[3] - 1, Math.ceil(Math.max(y0, y1, y2)));
+      if (minx > maxx || miny > maxy) continue;
+      const z0 = Sz[i0], z1 = Sz[i1], z2 = Sz[i2];
+      const e0 = Math.hypot(x2 - x1, y2 - y1), e1 = Math.hypot(x0 - x2, y0 - y2), e2 = Math.hypot(x1 - x0, y1 - y0), aa = Math.abs(ar);
+      let c0r, c0g, c0b;
+      if (TC) { c0r = TC[3 * t]; c0g = TC[3 * t + 1]; c0b = TC[3 * t + 2]; }
+      const v0 = V ? V[i0] : 0, v1 = V ? V[i1] : 0, v2 = V ? V[i2] : 0;
+      const depthOff = sc.zbias ? sc.zbias[t] || 0 : 0;
+      for (let py = miny; py <= maxy; py++) {
+        const yc = py + 0.5;
+        for (let px = minx; px <= maxx; px++) {
+          const xc = px + 0.5;
+          const l0 = ((x1 - xc) * (y2 - yc) - (x2 - xc) * (y1 - yc)) / ar, l1 = ((x2 - xc) * (y0 - yc) - (x0 - xc) * (y2 - yc)) / ar, l2 = 1 - l0 - l1;
+          if (l0 < -1e-6 || l1 < -1e-6 || l2 < -1e-6) continue;
+          const k = py * DW + px, z = l0 * z0 + l1 * z1 + l2 * z2 + depthOff;
+          if (z <= zb[k]) continue;
+          zb[k] = z; idb[k] = t;
+          let r, gg, b;
+          if (V) { let u = ((l0 * v0 + l1 * v1 + l2 * v2 - vmin) / vr) * 255; u = u < 0 ? 0 : u > 255 ? 255 : u | 0; r = L[3 * u]; gg = L[3 * u + 1]; b = L[3 * u + 2]; }
+          else { r = c0r; gg = c0g; b = c0b; }
+          if (ew > 0) { const d = Math.min((l0 * aa) / e0, (l1 * aa) / e1, (l2 * aa) / e2); if (d < ew) { r *= 0.45; gg *= 0.45; b *= 0.45; } }
+          const o = 4 * k; D[o] = r * shade; D[o + 1] = gg * shade; D[o + 2] = b * shade;
+        }
+      }
+    }
+    g.putImageData(img, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const axis = css("--axis");
+    g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif';
+    // fills (body outlines in 2D BEM)
+    (sc.fills || []).forEach((f) => { g.beginPath(); f.pts.forEach((p, i) => { const q = T.f(p[0], p[1], 0); i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]); }); g.closePath(); g.fillStyle = f.color; g.fill(); g.strokeStyle = axis; g.lineWidth = 1; g.stroke(); });
+    // lines (2D boundaries)
+    if (sc.dim === 2) { const a = this.area(); g.save(); g.beginPath(); g.rect(a.x, a.y, a.w, a.h); g.clip(); }
+    (sc.lines || []).forEach((l) => { g.strokeStyle = l.color; g.lineWidth = l.w || 2; g.lineCap = "round"; g.beginPath(); for (let i = 0; i < l.pts.length; i += 6) { const a = T.f(l.pts[i], l.pts[i + 1], l.pts[i + 2]), b = T.f(l.pts[i + 3], l.pts[i + 4], l.pts[i + 5]); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); } g.stroke(); });
+    // labels for lines
+    (sc.labels || []).forEach((lb) => { const q = T.f(lb.x, lb.y, lb.z || 0); g.font = 'bold 12px "DejaVu Sans",Verdana,Arial,sans-serif'; const w = g.measureText(lb.text).width; g.fillStyle = css("--fig"); g.globalAlpha = 0.85; g.fillRect(q[0] - w / 2 - 3, q[1] - 8, w + 6, 16); g.globalAlpha = 1; g.fillStyle = lb.color; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(lb.text, q[0], q[1]); });
+    // markers
+    (sc.markers || []).forEach((m) => {
+      const q = T.f(m.x, m.y, m.z || 0);
+      g.lineWidth = 1.5; g.strokeStyle = "#000";
+      if (m.kind === "src") { g.fillStyle = "#e8463c"; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.5 : 8.5, a = (i * Math.PI) / 5 - Math.PI / 2; g.lineTo(q[0] + r * Math.cos(a), q[1] + r * Math.sin(a)); } g.closePath(); g.fill(); g.stroke(); }
+      else if (m.kind === "arrow") { g.strokeStyle = "#e8463c"; g.lineWidth = 3; g.beginPath(); g.moveTo(q[0], q[1]); const e = T.f(m.x2, m.y2, m.z2 || 0); g.lineTo(e[0], e[1]); g.stroke(); const an = Math.atan2(e[1] - q[1], e[0] - q[0]); g.fillStyle = "#e8463c"; g.beginPath(); g.moveTo(e[0] + 10 * Math.cos(an), e[1] + 10 * Math.sin(an)); g.lineTo(e[0] + 8 * Math.cos(an + 2.2), e[1] + 8 * Math.sin(an + 2.2)); g.lineTo(e[0] + 8 * Math.cos(an - 2.2), e[1] + 8 * Math.sin(an - 2.2)); g.fill(); }
+      else { g.fillStyle = "#fff"; g.beginPath(); g.arc(q[0], q[1], 5.5, 0, 7); g.fill(); g.stroke(); g.fillStyle = "#000"; g.beginPath(); g.arc(q[0], q[1], 2, 0, 7); g.fill(); }
+      if (m.label) { g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif'; g.fillStyle = axis; g.textAlign = "left"; g.textBaseline = "bottom"; g.fillText(m.label, q[0] + 8, q[1] - 4); }
+    });
+    if (sc.dim === 2) g.restore();
+    if (sc.dim === 2) {
+      const a = this.area(); g.strokeStyle = axis; g.lineWidth = 1; g.strokeRect(a.x + 0.5, a.y + 0.5, a.w, a.h);
+      const w0 = T.inv([a.x, a.y + a.h]), w1 = T.inv([a.x + a.w, a.y]); g.fillStyle = axis;
+      niceTicks(w0[0], w1[0], Math.max(3, Math.round(a.w / 90))).forEach((t) => { const x = T.f(t, 0, 0)[0]; g.beginPath(); g.moveTo(x, a.y + a.h); g.lineTo(x, a.y + a.h + 5); g.stroke(); g.textAlign = "center"; g.textBaseline = "top"; g.fillText(tickLabel(t), x, a.y + a.h + 7); });
+      niceTicks(w0[1], w1[1], Math.max(3, Math.round(a.h / 50))).forEach((t) => { const y = T.f(0, t, 0)[1]; g.beginPath(); g.moveTo(a.x - 5, y); g.lineTo(a.x, y); g.stroke(); g.textAlign = "right"; g.textBaseline = "middle"; g.fillText(tickLabel(t), a.x - 8, y); });
+      g.textAlign = "center"; g.textBaseline = "bottom"; g.fillText("x [m]", a.x + a.w / 2, H - 3);
+      g.save(); g.translate(13, a.y + a.h / 2); g.rotate(-Math.PI / 2); g.textBaseline = "middle"; g.fillText("y [m]", 0, 0); g.restore();
+    } else {
+      // axis triad
+      const o = [44, H - 40], ax = [["x", [1, 0, 0], "#d62728"], ["y", [0, 1, 0], "#2ca02c"], ["z", [0, 0, 1], "#1f77b4"]];
+      ax.forEach(([nm, d, col]) => { const v = T.rot(...d); g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(o[0] + v[0] * 26, o[1] - v[1] * 26); g.stroke(); g.fillStyle = col; g.font = 'bold 12px "DejaVu Sans",Verdana,Arial,sans-serif'; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(nm, o[0] + v[0] * 36, o[1] - v[1] * 36); });
+    }
+    // colour bar
+    if (sc.vals) {
+      const x = W - 96, y = 16, h = Math.max(60, H - 70), Lc = lut(sc.cmap || "viridis");
+      for (let i = 0; i < h; i++) { const u = Math.round((1 - i / (h - 1)) * 255); g.fillStyle = "rgb(" + Lc[3 * u] + "," + Lc[3 * u + 1] + "," + Lc[3 * u + 2] + ")"; g.fillRect(x, y + i, 16, 1.5); }
+      g.strokeStyle = axis; g.lineWidth = 1; g.strokeRect(x + 0.5, y + 0.5, 16, h); g.fillStyle = axis; g.textAlign = "left"; g.textBaseline = "middle"; g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif';
+      niceTicks(sc.vmin, sc.vmax, 6).forEach((t) => { const yy = y + h - ((t - sc.vmin) / vr) * h; if (yy < y - 1 || yy > y + h + 1) return; g.beginPath(); g.moveTo(x + 16, yy); g.lineTo(x + 20, yy); g.stroke(); g.fillText(tickLabel(t), x + 23, yy); });
+      if (sc.unit) { g.save(); g.translate(W - 12, y + h / 2); g.rotate(-Math.PI / 2); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(sc.unit, 0, 0); g.restore(); }
+    }
+    if (sc.title) { g.fillStyle = axis; g.font = '12px "DejaVu Sans",Verdana,Arial,sans-serif'; g.textAlign = "left"; g.textBaseline = "top"; const a = this.area(); g.fillText(sc.title, sc.dim === 2 ? a.x + 6 : 10, sc.dim === 2 ? a.y + 5 : 8); }
+  }
+  pick(p) {
+    const sc = this.sc; if (!sc || !this.T) return null;
+    if (sc.pickLines) {
+      let best = null, bd = 10;
+      sc.pickLines.forEach((l) => { const a = this.T.f(l[0], l[1], 0), b = this.T.f(l[2], l[3], 0); const dx = b[0] - a[0], dy = b[1] - a[1], L2 = dx * dx + dy * dy; let t = L2 ? ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L2 : 0; t = Math.max(0, Math.min(1, t)); const d = Math.hypot(a[0] + t * dx - p[0], a[1] + t * dy - p[1]); if (d < bd) { bd = d; best = l[4]; } });
+      return best;
+    }
+    if (sc.triGroup && this.idb) { const dpr = this.cv.width / this.cv.clientWidth, k = Math.round(p[1] * dpr) * this.cv.width + Math.round(p[0] * dpr), t = this.idb[k]; return t >= 0 ? sc.triGroup[t] : null; }
+    return null;
+  }
+}
+
+/* ---------------- navigation and menus ---------------- */
+function go(page) {
+  S.ui.page = page;
+  $$("#nav button").forEach((b) => b.setAttribute("aria-current", b.dataset.p === page));
+  $$(".page").forEach((p) => p.classList.toggle("on", p.id === "p-" + page));
+  if (page === "geometry") drawGeo();
+  if (page === "materials") matPanel();
+  if (page === "boundaries") bcPanel();
+  if (page === "calc") calcInfo();
+  if (page === "results") { resList(); fieldSel(); plotResults(); }
+  if (page === "project") projPanel();
+  if (location.hash.slice(1) !== page) history.replaceState(null, "", "#" + page);
+}
+$$("#nav button").forEach((b) => (b.onclick = () => go(b.dataset.p)));
+addEventListener("hashchange", () => { const p = location.hash.slice(1); if ($("#p-" + p)) go(p); });
+$$("#menu>div>button").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const d = b.parentElement, o = d.classList.contains("open"); $$("#menu>div").forEach((x) => x.classList.remove("open")); if (!o) d.classList.add("open"); }));
+document.addEventListener("click", () => $$("#menu>div").forEach((x) => x.classList.remove("open")));
+$("#exList").innerHTML = EXAMPLES.map((e, i) => '<button data-ex="' + i + '">' + esc(e.name) + "</button>").join("");
+$$("#exList button").forEach((b) => (b.onclick = () => loadProject(exProject(+b.dataset.ex), true)));
+$("#mNew").onclick = () => { const p = DEF(); p.info.name = "New project"; p.bcs = {}; loadProject(p, false); go("geometry"); };
+$("#mSave").onclick = () => {
+  const txt = JSON.stringify(Object.assign({}, S, { ui: undefined }), null, 1);
+  const b = modal("Save project", '<p>Copy the project file below and keep it as a <b>.json</b> file. Calculations are not stored in the file; press Calculate after opening it.</p><textarea rows="14" readonly style="font-family:Consolas,monospace"></textarea><div class="btns"><button class="b" id="svCopy">Copy project file</button></div>');
+  b.querySelector("textarea").value = txt; b.querySelector("#svCopy").onclick = () => { copyText(txt, "Project file"); dirty = false; updTitle(); };
+};
+const openDlg = () => {
+  const b = modal("Open project", '<p>Choose a project file (.json), or paste its contents below.</p><div class="btns"><button class="b" id="opFile">Choose file…</button></div><textarea rows="10" placeholder="Paste project JSON here" style="font-family:Consolas,monospace"></textarea><div class="btns"><button class="b" id="opPaste">Open pasted project</button></div><p class="small warn" id="opErr"></p>');
+  b.querySelector("#opFile").onclick = () => $("#fileIn").click();
+  b.querySelector("#opPaste").onclick = () => { try { openJSON(b.querySelector("textarea").value); } catch (e) { b.querySelector("#opErr").textContent = "This is not a valid project file: " + e.message; } };
+};
+$("#mOpen").onclick = openDlg; $("#pOpen").onclick = openDlg;
+$("#fileIn").onchange = async (e) => { const f = e.target.files[0]; if (!f) return; try { openJSON(await f.text()); } catch (err) { modal("Open project", "<p class='warn'>Could not read " + esc(f.name) + ": " + esc(err.message) + "</p>"); } e.target.value = ""; };
+function openJSON(txt) { const o = JSON.parse(txt); if (!o || !o.geo) throw new Error("no geometry section"); loadProject(merge(DEF(), o), false); $("#modal").hidden = true; }
+$("#mRemesh").onclick = () => { remesh(); go("geometry"); };
+$("#mClear").onclick = () => { studies = []; resList(); projPanel(); plotResults(); };
+$("#mInfo").onclick = () => {
+  const r = Core.refProps(S.mat);
+  modal("Model summary", '<div class="kv">' + [["Project", S.info.name], ["Geometry", (S.geo.dim === 3 ? "3D " : "2D ") + S.geo.shape + ", " + S.geo.domain], ["Mesh", $("#stMesh").textContent], ["Material", S.mat.name + " (ρ₀ = " + fmt(r.rho) + " kg/m³, c₀ = " + fmt(r.c) + " m/s)"], ["Boundaries", Object.entries(S.bcs).map(([k, v]) => k + ": " + bcText(v)).join("; ") || "all rigid"], ["Sources", S.sources.length + " point source(s)"], ["Result points", S.probes.length], ["Calculations", studies.length]].map(([k, v]) => "<b>" + esc(k) + "</b><span>" + esc(v) + "</span>").join("") + "</div>");
+};
+$("#mGuide").onclick = () => modal("Quick guide", "<p><b>1. Project</b> – name the project and see the calculations you have run.</p><p><b>2. Geometry</b> – choose 2D or 3D, an interior problem (fluid inside the shape, solved with FEM) or an exterior problem (a body in free field, solved with BEM), the shape and the element size. Use about 6 elements per wavelength at the highest frequency.</p><p><b>3. Materials</b> – air from temperature and pressure, any fluid with a loss factor, or a porous absorber (Miki model).</p><p><b>4. Boundaries</b> – click a boundary and set rigid, normal velocity, pressure, impedance, absorption coefficient or radiation. Add point sources (volume velocity Q) and, for BEM, an incident plane wave.</p><p><b>5. Calculate</b> – tick frequency response, eigenfrequencies and/or time domain, add result points and press Calculate.</p><p><b>6. Results</b> – tick calculations, choose response curves or pressure fields, bands and weighting, then press Plot. Drag to rotate 3D views, use the wheel to zoom.</p>");
+$("#mAbout").onclick = () => modal("About Sienna", "<p>Sienna 1.0 – acoustic finite and boundary element calculations in the browser.</p><p>FEM: linear Helmholtz equation with linear triangles (2D) and tetrahedra (3D, extruded meshes), reverse Cuthill–McKee ordering and a skyline LDLᵀ solver. Eigenfrequencies by shift-invert Lanczos. Time domain by Newmark average acceleration.</p><p>BEM: direct collocation with constant elements, CHIEF points against irregular frequencies, plane-wave and monopole incident fields.</p><p>Checked against analytic room modes, plane waves in ducts and the pulsating and scattering cylinder.</p>");
+
+function loadProject(p, autorun) {
+  S = p; if (!S.ui) S.ui = DEF().ui; studies = []; dirty = false; persist(); syncInputs(); updTitle(); remesh(); projPanel(); matPanel(); calcInfo(); resList(); plotResults();
+  if (autorun) setTimeout(runCalc, 50);
+}
+
+/* ---------------- mesh ---------------- */
+let meshT = 0;
+function scheduleMesh() { clearTimeout(meshT); meshT = setTimeout(remesh, 250); }
+function meshEstimate() {
+  const g = S.geo, h = Math.max(+g.h, 1e-6);
+  let A = 0;
+  if (g.shape === "rect") A = g.Lx * g.Ly; else if (g.shape === "circle") A = Math.PI * g.R * g.R; else if (g.shape === "lshape") A = g.Lx * g.Ly - g.cx * g.cy; else A = Math.abs(polyA(Core.parsePoly(g.poly)));
+  const n2 = (A / (h * h)) * 1.15; return g.dim === 3 ? n2 * (g.H / h + 1) : n2;
+}
+const polyA = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
+function remesh() {
+  const est = meshEstimate();
+  if (est > 60000) { $("#ms_note").innerHTML = '<span class="warn">This element size gives about ' + Math.round(est).toLocaleString() + " nodes. Increase h to keep the browser responsive.</span>"; mesh = null; drawGeo(); return; }
+  try {
+    const g = clone(S.geo); if (g.domain === "exterior") g.hole = { on: false };
+    mesh = Core.makeMesh(g);
+  } catch (e) { mesh = null; $("#ms_note").innerHTML = '<span class="warn">Meshing failed: ' + esc(e.message) + "</span>"; }
+  // drop BCs for groups that no longer exist? keep them (harmless); choose selection
+  if (mesh && (!S.ui.sel || !mesh.groups.includes(S.ui.sel))) S.ui.sel = mesh.groups[0];
+  geoStats(); drawGeo(); bcPanel(); calcInfo(); projPanel(); probeCheck();
+}
+function geoStats() {
+  if (!mesh) { ["#ms_n", "#ms_e", "#ms_b", "#ms_f"].forEach((s) => ($(s).value = "–")); $("#stMesh").textContent = "No mesh"; return; }
+  const ext = S.geo.domain === "exterior", r = Core.refProps(S.mat), fmax = r.c / (6 * S.geo.h);
+  $("#ms_n").value = mesh.nn.toLocaleString(); $("#ms_e").value = mesh.ne.toLocaleString(); $("#ms_el").textContent = mesh.dim === 3 ? "Tetrahedra:" : "Triangles:";
+  const nb = mesh.dim === 2 ? (ext ? mesh.bem.length : mesh.bgroup.length) : mesh.bgroup.length;
+  $("#ms_b").value = nb.toLocaleString(); $("#ms_f").value = fmt(fmax, 4);
+  $("#ms_note").textContent = ext ? "Exterior problem: only the surface (" + nb + " boundary elements) is used by the BEM solver; the interior mesh is used for CHIEF points." : "";
+  $("#stMesh").textContent = (ext ? "BEM: " + nb.toLocaleString() + " boundary elements" : "FEM: " + mesh.nn.toLocaleString() + " nodes, " + mesh.ne.toLocaleString() + (mesh.dim === 3 ? " tetrahedra" : " triangles")) + "  ·  max. frequency ≈ " + fmt(fmax, 3) + " Hz";
+}
+function groupColor(i) { return TAB10[i % 10]; }
+function meshScene(selGroup, withMarkers) {
+  if (!mesh) return null;
+  const m = mesh, ext = S.geo.domain === "exterior";
+  const markers = withMarkers ? sceneMarkers() : [];
+  if (m.dim === 2) {
+    const pos = new Float32Array(3 * m.nn); for (let i = 0; i < m.nn; i++) { pos[3 * i] = m.nodes[2 * i]; pos[3 * i + 1] = m.nodes[2 * i + 1]; }
+    const base = hexRGB(document.documentElement.dataset.theme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches && document.documentElement.dataset.theme !== "light" ? "#3a5a73" : "#cfe6f5");
+    const TC = new Uint8Array(3 * m.ne); for (let t = 0; t < m.ne; t++) TC.set(ext ? [170, 170, 170] : base, 3 * t);
+    const lines = [], pick = [], labels = [];
+    m.groups.forEach((gname, gi) => {
+      const pts = [];
+      let sx = 0, sy = 0, cnt = 0;
+      for (let e = 0; e < m.bgroup.length; e++) if (m.bgroup[e] === gi) { const a = m.bedges[2 * e], b = m.bedges[2 * e + 1]; pts.push(m.nodes[2 * a], m.nodes[2 * a + 1], 0, m.nodes[2 * b], m.nodes[2 * b + 1], 0); pick.push([m.nodes[2 * a], m.nodes[2 * a + 1], m.nodes[2 * b], m.nodes[2 * b + 1], gname]); sx += m.nodes[2 * a]; sy += m.nodes[2 * a + 1]; cnt++; }
+      lines.push({ pts, color: groupColor(gi), w: gname === selGroup ? 7 : 3.5 });
+      if (selGroup !== undefined && cnt) { // label at the edge element nearest to the group's mean
+        let best = 0, bd = Infinity; for (let k = 0; k < pts.length; k += 6) { const d = Math.hypot(pts[k] - sx / cnt, pts[k + 1] - sy / cnt); if (d < bd) { bd = d; best = k; } }
+        labels.push({ x: (pts[best] + pts[best + 3]) / 2, y: (pts[best + 1] + pts[best + 4]) / 2, text: gname, color: groupColor(gi) });
+      }
+    });
+    if (selGroup === undefined) lines.forEach((l) => (l.w = 2.5));
+    const extra = markers.map((mk) => [mk.x, mk.y, 0]);
+    return { key: "geo2", dim: 2, pos, tris: Uint32Array.from(m.tris), triColor: TC, lines, pickLines: pick, labels: selGroup !== undefined ? labels : [], markers, extra };
+  }
+  const pos = Float32Array.from(m.nodes), nf = m.bgroup.length, TC = new Uint8Array(3 * nf), tg = [];
+  for (let f = 0; f < nf; f++) { const gi = m.bgroup[f], gn = m.groups[gi]; let c = hexRGB(groupColor(gi)); if (selGroup !== undefined && selGroup !== null && gn !== selGroup) c = c.map((v) => Math.round(v * 0.35 + 165)); TC.set(c, 3 * f); tg.push(gn); }
+  return { key: "geo3", dim: 3, pos, tris: Uint32Array.from(m.bfaces), triColor: TC, triGroup: tg, cull: ext ? "back" : "front", markers, extra: markers.map((mk) => [mk.x, mk.y, mk.z || 0]) };
+}
+function sceneMarkers() {
+  const d3 = S.geo.dim === 3, mk = [];
+  S.sources.forEach((s) => { if (s.on !== false) mk.push({ kind: "src", x: +s.x, y: +s.y, z: d3 ? +s.z : 0, label: s.name }); });
+  S.probes.forEach((p) => mk.push({ kind: "probe", x: +p.x, y: +p.y, z: d3 ? +p.z : 0, label: p.name }));
+  return mk;
+}
+let vGeo, vBc, pMat, pCalc, vRes, pRes;
+function drawGeo() {
+  if (!vGeo) return;
+  const sc = meshScene(undefined, true);
+  if (!sc) return;
+  sc.edgesOK = true; vGeo.set(sc, true);
+  $("#hintGeo").textContent = mesh.dim === 3 ? "Drag to rotate, Shift+drag to pan, wheel to zoom." + (S.geo.domain === "interior" ? " Walls facing you are hidden so you can look inside." : "") : "Drag to pan, wheel to zoom.";
+}
+
+/* ---------------- materials ---------------- */
+const MATLIB = [
+  { name: "Air, 20 °C", m: { type: "air", name: "Air", T: 20, p0: 101325 } },
+  { name: "Air, 0 °C", m: { type: "air", name: "Air (0 °C)", T: 0, p0: 101325 } },
+  { name: "Water", m: { type: "fluid", name: "Water", rho: 998, c: 1481, eta: 0 } },
+  { name: "Helium", m: { type: "fluid", name: "Helium", rho: 0.166, c: 1007, eta: 0 } },
+  { name: "Damped air (η = 0.02)", m: { type: "fluid", name: "Damped air", rho: 1.204, c: 343.2, eta: 0.02 } },
+  { name: "Glass wool, σ = 10 kPa·s/m²", m: { type: "porous", name: "Glass wool", T: 20, p0: 101325, sigma: 10000 } },
+  { name: "Mineral wool, σ = 30 kPa·s/m²", m: { type: "porous", name: "Mineral wool", T: 20, p0: 101325, sigma: 30000 } },
+];
+$("#matLib").innerHTML = MATLIB.map((l, i) => '<div class="it" data-ml="' + i + '" tabindex="0">' + esc(l.name) + "</div>").join("");
+$$("#matLib .it").forEach((e) => (e.onclick = e.onkeydown = (ev) => { if (ev.type === "keydown" && ev.key !== "Enter") return; Object.assign(S.mat, clone(MATLIB[+e.dataset.ml].m)); syncInputs(); changed("mat.type"); }));
+function matPanel() {
+  const r = Core.refProps(S.mat);
+  $("#m_orho").value = fmt(r.rho, 5); $("#m_oc").value = fmt(r.c, 5); $("#m_oz").value = fmt(r.rho * r.c, 5);
+  $("#m_note").textContent = S.mat.type === "porous" ? "Equivalent fluid with complex, frequency-dependent density and speed of sound. Eigenfrequency and time-domain calculations use the air values." : S.mat.type === "fluid" && S.mat.eta > 0 ? "The loss factor makes the speed of sound complex: c = c₀√(1+iη)." : "";
+  if (!pMat) return;
+  const fr = [], N = 120; for (let i = 0; i < N; i++) fr.push(20 * Math.pow(1000, i / (N - 1)));
+  if (S.mat.type === "porous") {
+    const d = +S.mat.d || 0.05, z0 = r.rho * r.c, zr = [], zi = [], al = [];
+    fr.forEach((f) => {
+      const m = Core.material(S.mat, f), w = 2 * Math.PI * f;
+      const Zc = cmul(m.rho, m.c), kc = cdiv([w, 0], m.c), kd = [kc[0] * d, kc[1] * d];
+      // Zs = -i Zc cot(kc d)
+      const cot = cdiv(ccos(kd), csin(kd)), Zs = cmul([0, -1], cmul(Zc, cot)), R = cdiv([Zs[0] - z0, Zs[1]], [Zs[0] + z0, Zs[1]]);
+      zr.push(Zc[0] / z0); zi.push(Zc[1] / z0); al.push(1 - (R[0] * R[0] + R[1] * R[1]));
+    });
+    pMat.set([{ x: fr, y: al, label: "Absorption α, " + fmt(d * 1000, 3) + " mm layer on a rigid wall", color: LINEC[0], marker: false, lw: 2 }, { x: fr, y: zr, label: "Re(Zc)/ρ₀c₀", color: LINEC[1], marker: false }, { x: fr, y: zi, label: "Im(Zc)/ρ₀c₀", color: LINEC[2], marker: false, dash: [6, 4] }], { xlog: true, xlabel: "Frequency [Hz]", ylabel: "[-]" });
+  } else {
+    const lam = fr.map((f) => Core.material(S.mat, f).c[0] / f), h6 = fr.map(() => 6 * S.geo.h);
+    pMat.set([{ x: fr, y: lam, label: "Wavelength λ = c/f", color: LINEC[0], marker: false, lw: 2 }, { x: fr, y: h6, label: "6 × element size (mesh limit)", color: LINEC[2], marker: false, dash: [6, 4] }], { xlog: true, ylog: true, xlabel: "Frequency [Hz]", ylabel: "Length [m]" });
+  }
+}
+const cmul = (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], cdiv = (a, b) => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
+const ccos = (z) => [Math.cos(z[0]) * Math.cosh(z[1]), -Math.sin(z[0]) * Math.sinh(z[1])], csin = (z) => [Math.sin(z[0]) * Math.cosh(z[1]), Math.cos(z[0]) * Math.sinh(z[1])];
+
+/* ---------------- boundaries ---------------- */
+function bcOf(g) { return S.bcs[g] || { type: "rigid" }; }
+function bcText(b) {
+  switch (b.type) {
+    case "velocity": return "vₙ = " + fmt(+b.vn) + " m/s" + (+b.phase ? " ∠" + fmt(+b.phase) + "°" : "");
+    case "pressure": return "p = " + fmt(+b.p) + " Pa";
+    case "impedance": return "Z = " + fmt(+b.zr) + (+b.zi >= 0 ? " + " : " − ") + fmt(Math.abs(+b.zi)) + "i";
+    case "absorption": return "α = " + fmt(+b.alpha);
+    case "radiation": return "Radiation (ρc)";
+    default: return "Rigid";
+  }
+}
+const BCDEF = { velocity: { vn: 0.01, phase: 0 }, pressure: { p: 1, phase: 0 }, impedance: { zr: 2000, zi: 0 }, absorption: { alpha: 0.5 }, radiation: {}, rigid: {} };
+function bcSet(field, v) {
+  const g = S.ui.sel; if (!g) return;
+  let b = S.bcs[g] ? S.bcs[g] : { type: "rigid" };
+  if (field === "type") b = Object.assign({ type: v }, clone(BCDEF[v]), Object.fromEntries(Object.entries(b).filter(([k]) => k !== "type")));
+  else b[field] = v;
+  if (b.type === "rigid") delete S.bcs[g]; else S.bcs[g] = b;
+  dirty = true; updTitle(); clearTimeout(saveT); saveT = setTimeout(persist, 400);
+  bcEditor(); bcListRender(); drawBc();
+}
+function bcListRender() {
+  if (!mesh) { $("#bcList").innerHTML = '<div class="it small">No mesh</div>'; return; }
+  $("#bcList").innerHTML = mesh.groups.map((g, i) => '<div class="it' + (g === S.ui.sel ? " sel" : "") + '" data-g="' + esc(g) + '" tabindex="0"><span class="chip" style="background:' + groupColor(i) + '"></span><span style="flex:1">' + esc(g) + '</span><span class="small">' + esc(bcText(bcOf(g))) + "</span></div>").join("");
+  $$("#bcList .it").forEach((e) => (e.onclick = e.onkeydown = (ev) => { if (ev.type === "keydown" && ev.key !== "Enter") return; selectGroup(e.dataset.g); }));
+}
+function selectGroup(g) { S.ui.sel = g; bcListRender(); bcEditor(); drawBc(); }
+function bcEditor() {
+  const g = S.ui.sel, b = bcOf(g || "");
+  $("#bc_name").value = g || "–";
+  $$("[data-bc]").forEach((e) => { if (e === document.activeElement) return; const v = e.dataset.bc === "type" ? b.type : b[e.dataset.bc]; e.value = v == null ? (BCDEF[b.type] || {})[e.dataset.bc] ?? "" : v; });
+  $$("[data-bcshow]").forEach((e) => (e.hidden = e.dataset.bcshow !== b.type));
+}
+function srcTable() {
+  const d3 = S.geo.dim === 3;
+  $("#srcTable").innerHTML = "<tr><th></th><th>Name</th><th>x [m]</th><th>y [m]</th>" + (d3 ? "<th>z [m]</th>" : "") + "<th>Q [" + (d3 ? "m³/s" : "m²/s") + "]</th><th></th></tr>" +
+    S.sources.map((s, i) => '<tr><td><input type="checkbox" aria-label="Active" id="src_on' + i + '" data-bind="sources.' + i + '.on"></td><td><input type="text" id="src_n' + i + '" data-bind="sources.' + i + '.name"></td>' + ["x", "y"].concat(d3 ? ["z"] : []).map((k) => '<td><input type="number" step="any" id="src_' + k + i + '" data-bind="sources.' + i + "." + k + '"></td>').join("") + '<td><input type="number" step="any" id="src_q' + i + '" data-bind="sources.' + i + '.Q"></td><td><button class="x" data-rs="' + i + '" aria-label="Remove source">✕</button></td></tr>').join("");
+  $$("[data-rs]").forEach((b) => (b.onclick = () => { S.sources.splice(+b.dataset.rs, 1); srcTable(); syncInputs(); changed("sources"); }));
+  $("#srcNote").textContent = S.sources.length ? "Q is the volume velocity amplitude of a monopole source." : "No point sources. Use a velocity boundary, a pressure boundary" + (S.geo.domain === "exterior" ? " or the incident plane wave" : "") + " to excite the model, or add a point source.";
+}
+$("#addSrc").onclick = () => { const c = mesh ? meshCentre() : [0, 0, 0]; S.sources.push({ name: "S" + (S.sources.length + 1), x: +c[0].toFixed(3), y: +c[1].toFixed(3), z: +c[2].toFixed(3), Q: 0.001, on: true }); srcTable(); syncInputs(); changed("sources"); };
+function meshCentre() { const P = mesh.nodes, d = mesh.dim, mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity]; for (let i = 0; i < mesh.nn; i++) for (let r = 0; r < d; r++) { mn[r] = Math.min(mn[r], P[d * i + r]); mx[r] = Math.max(mx[r], P[d * i + r]); } return [0, 1, 2].map((r) => (r < d ? (mn[r] + mx[r]) / 2 : 0)); }
+function bcPanel() { bcListRender(); bcEditor(); srcTable(); syncInputs(); drawBc(); }
+function drawBc() {
+  if (!vBc || !mesh) return;
+  const sc = meshScene(S.ui.sel || null, true);
+  if (S.geo.domain === "exterior" && S.inc.on) { // incident wave arrow
+    const c = meshCentre(), sz = Math.max(...vBcSize()), ph = (S.inc.phi * Math.PI) / 180, th = ((S.inc.theta || 0) * Math.PI) / 180, d = [Math.cos(ph) * Math.cos(th), Math.sin(ph) * Math.cos(th), Math.sin(th)];
+    const st = [c[0] - d[0] * sz * 1.1, c[1] - d[1] * sz * 1.1, (mesh.dim === 3 ? S.geo.H / 2 : 0) - d[2] * sz * 1.1];
+    sc.markers.push({ kind: "arrow", x: st[0], y: st[1], z: st[2], x2: st[0] + d[0] * sz * 0.45, y2: st[1] + d[1] * sz * 0.45, z2: st[2] + d[2] * sz * 0.45, label: "Plane wave" });
+    sc.extra.push(st);
+  }
+  sc.edgesOK = false; vBc.set(sc, true);
+  $("#hintBc").textContent = "Click a boundary to select it." + (mesh.dim === 3 ? " Drag to rotate." : "");
+}
+function vBcSize() { const P = mesh.nodes, d = mesh.dim, mn = [Infinity, Infinity], mx = [-Infinity, -Infinity]; for (let i = 0; i < mesh.nn; i++) for (let r = 0; r < 2; r++) { mn[r] = Math.min(mn[r], P[d * i + r]); mx[r] = Math.max(mx[r], P[d * i + r]); } return [mx[0] - mn[0], mx[1] - mn[1]]; }
+
+/* ---------------- calculation ---------------- */
+function prTable() {
+  const d3 = S.geo.dim === 3;
+  $("#prTable").innerHTML = "<tr><th>Name</th><th>x [m]</th><th>y [m]</th>" + (d3 ? "<th>z [m]</th>" : "") + "<th></th></tr>" +
+    S.probes.map((p, i) => '<tr><td><input type="text" id="pr_n' + i + '" data-bind="probes.' + i + '.name"></td>' + ["x", "y"].concat(d3 ? ["z"] : []).map((k) => '<td><input type="number" step="any" id="pr_' + k + i + '" data-bind="probes.' + i + "." + k + '"></td>').join("") + '<td><button class="x" data-rp="' + i + '" aria-label="Remove result point">✕</button></td></tr>').join("");
+  $$("[data-rp]").forEach((b) => (b.onclick = () => { S.probes.splice(+b.dataset.rp, 1); prTable(); syncInputs(); changed("probes"); }));
+}
+$("#addPr").onclick = () => { const c = mesh ? meshCentre() : [0, 0, 0]; S.probes.push({ name: "P" + (S.probes.length + 1), x: +c[0].toFixed(3), y: +c[1].toFixed(3), z: +c[2].toFixed(3) }); prTable(); syncInputs(); changed("probes"); };
+function probeCheck() {
+  if (!mesh) return;
+  const ext = S.geo.domain === "exterior", bad = [];
+  S.probes.forEach((p) => {
+    const inside = Core.inPoly(+p.x, +p.y, mesh.outer) && !(mesh.holes || []).some((h) => Core.inPoly(+p.x, +p.y, h));
+    const inZ = mesh.dim !== 3 || (+p.z >= 0 && +p.z <= S.geo.H);
+    if (ext ? inside && inZ : !(inside && inZ)) bad.push(p.name);
+  });
+  $("#prNote").textContent = bad.length ? (ext ? "Inside the body: " : "Outside the fluid domain: ") + bad.join(", ") : "";
+}
+function calcInfo() {
+  const ext = S.geo.domain === "exterior";
+  $("#c_method").value = ext ? "BEM – exterior radiation / scattering" : "FEM – interior";
+  $("#c_eig").disabled = ext; $("#c_time").disabled = ext;
+  if (ext) { S.run.eig = false; S.run.time = false; }
+  const fl = Core.freqList(S.frf); $("#c_df").value = S.frf.spacing === "lin" && fl.length > 1 ? fmt(fl[1] - fl[0], 4) : S.frf.spacing === "third" ? fl.length + " bands" : "log";
+  const sig = S.time.signal, fmax = +sig.f0 * (sig.type === "gauss" ? 1.5 : 2), dt = +S.time.dt > 0 ? +S.time.dt : 1 / (20 * fmax);
+  $("#c_nst").value = Math.ceil(+S.time.tend / dt).toLocaleString() + " × " + fmt(dt * 1e6, 3) + " µs";
+  const notes = [];
+  if (ext) notes.push("Exterior problems use BEM: only the frequency response is available.");
+  if (mesh) {
+    const r = Core.refProps(S.mat), fm = r.c / (6 * S.geo.h);
+    if (S.run.frf && +S.frf.f1 > fm * 1.05) notes.push("End frequency is above the mesh limit (" + fmt(fm, 3) + " Hz). Results at high frequencies will be inaccurate; reduce the element size.");
+    if (S.run.time && fmax > fm * 1.05) notes.push("The signal contains frequencies up to " + fmt(fmax, 3) + " Hz, above the mesh limit.");
+  }
+  const anyEx = S.sources.some((s) => s.on !== false) || Object.values(S.bcs).some((b) => b.type === "velocity" || (b.type === "pressure" && +b.p)) || (ext && S.inc.on);
+  if (!anyEx) notes.push("There is no excitation yet: add a source or a velocity / pressure boundary.");
+  $("#c_note").innerHTML = notes.map((n) => '<span class="warn">' + esc(n) + "</span>").join("<br>");
+  $("#c_dof").value = mesh ? (ext ? (mesh.dim === 2 ? mesh.bem.length : mesh.bgroup.length).toLocaleString() + " surface unknowns (dense)" : mesh.nn.toLocaleString() + " nodal pressures (sparse)") : "–";
+  prTable(); syncInputs(); probeCheck();
+}
+let worker = null, running = false, t0 = 0;
+const coreSrc = document.getElementById("core").textContent;
+function newWorker() {
+  const src = coreSrc + "\nonmessage=function(e){var P=e.data,last=0;try{var st=Core.run(P,function(kind,fr,msg,live){var now=Date.now();if(live||now-last>120||fr>=1){last=now;postMessage({type:'progress',kind:kind,fr:fr,msg:msg,live:live});}});postMessage({type:'done',studies:st});}catch(err){postMessage({type:'error',msg:String(err&&err.message||err)});}};";
+  return new Worker(URL.createObjectURL(new Blob([src], { type: "text/javascript" })));
+}
+function log(msg) { const l = $("#log"); l.textContent += msg + "\n"; l.scrollTop = l.scrollHeight; }
+function setBusy(b) { running = b; $("#cRun").disabled = b; $("#cStop").disabled = !b; const s = $("#solverState"); s.textContent = b ? "running" : "idle"; s.classList.toggle("busy", b); }
+function runCalc() {
+  if (running) return;
+  if (!mesh) { log("No valid mesh. Check the geometry."); return; }
+  const ext = S.geo.domain === "exterior";
+  if (!S.run.frf && !S.run.eig && !S.run.time) { log("Select at least one calculation type."); go("calc"); return; }
+  if (ext && mesh.dim === 3 && mesh.bgroup.length > 2500) { log("Too many boundary elements for BEM (" + mesh.bgroup.length + "). Increase the element size."); return; }
+  const P = clone(S); delete P.ui; P.stamp = Date.now();
+  if (!P.probes.length) P.probes = [];
+  setBusy(true); t0 = performance.now();
+  $("#log").textContent = "";
+  log("Started " + new Date().toLocaleTimeString() + " – " + (ext ? "BEM, " + (mesh.dim === 2 ? mesh.bem.length : mesh.bgroup.length) + " elements" : "FEM, " + mesh.nn + " nodes"));
+  const live = { f: [], v: P.probes.map(() => []) };
+  livePlot(live, P);
+  worker = worker || newWorker();
+  let lastKind = "";
+  worker.onmessage = (e) => {
+    const m = e.data;
+    if (m.type === "progress") {
+      const lbl = KINDNAME[m.kind] + ": " + m.msg;
+      $("#pbar").style.width = (m.fr * 100).toFixed(1) + "%"; $("#ptext").textContent = lbl;
+      if (m.kind !== lastKind) { log(KINDNAME[m.kind] + "…"); lastKind = m.kind; }
+      if (m.live) { live.f.push(m.live.f); m.live.probe.forEach((p, k) => live.v[k].push(spl(Math.hypot(p[0], p[1])))); livePlot(live, P); }
+    } else if (m.type === "done") {
+      const dtm = (performance.now() - t0) / 1000;
+      const hm = new Date(P.stamp).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      studies.forEach((s) => (s.checked = false));
+      m.studies.forEach((s) => { s.id = studySeq++; s.name = KINDNAME[s.kind] + " (" + s.method + " " + s.dim + "D) " + hm; s.checked = true; s.project = S.info.name; studies.push(s); log("✓ " + s.name + (s.kind === "eig" ? ": " + Array.from(s.eig.freqs).slice(0, 8).map((f) => fmt(f, 4)).join(", ") + (s.eig.freqs.length > 8 ? " … Hz" : " Hz") : "")); });
+      log("Finished in " + dtm.toFixed(1) + " s. Open Results to look at the fields.");
+      $("#pbar").style.width = "100%"; $("#ptext").textContent = "Done in " + dtm.toFixed(1) + " s";
+      setBusy(false); resList(); projPanel(); S.ui.res.idx = 0;
+      const tm = m.studies.find((s) => s.kind === "time");
+      if (tm && !m.studies.some((s) => s.kind === "frf")) { pCalc.set(P.probes.map((p, k) => ({ x: Array.from(tm.time.t, (t) => t * 1000), y: Array.from(tm.time.probe[k]), label: p.name, color: LINEC[k % 8], marker: false })), { xlabel: "Time [ms]", ylabel: "Pressure [Pa]" }); }
+      const eg = m.studies.find((s) => s.kind === "eig");
+      if (eg && !m.studies.some((s) => s.kind === "frf") && !tm) pCalc.set([{ kind: "vline", x: Array.from(eg.eig.freqs), y: [], labels: Array.from(eg.eig.freqs, (f, i) => "" + (i + 1)), color: "#d62728", dash: [5, 4], label: "Eigenfrequencies" }], { xlabel: "Frequency [Hz]", ylabel: "", ylim: [0, 1] });
+      else if (eg) { const s = pCalc.series.concat([{ kind: "vline", x: Array.from(eg.eig.freqs).filter((f) => f >= +P.frf.f0 && f <= +P.frf.f1), y: [], color: "#d62728", dash: [5, 4], label: "Eigenfrequencies", lw: 1 }]); pCalc.set(s, Object.assign({}, pCalc.o, { keepView: true })); }
+      if (S.ui.page === "results") { fieldSel(); plotResults(); }
+    } else if (m.type === "error") { log("Error: " + m.msg); setBusy(false); $("#ptext").textContent = "Failed"; }
+  };
+  worker.postMessage(P);
+}
+function livePlot(live, P) {
+  pCalc.set(P.probes.map((p, k) => ({ x: live.f.slice(), y: live.v[k].slice(), label: p.name, color: LINEC[k % 8] })), { xlabel: "Frequency [Hz]", ylabel: "Sound pressure level [dB re 20 µPa]", empty: P.run.frf ? (P.probes.length ? "" : "Add result points to see a response curve") : "Frequency response not selected", keepView: false });
+}
+$("#cRun").onclick = runCalc;
+$("#cStop").onclick = () => { if (worker) worker.terminate(); worker = null; setBusy(false); log("Stopped by user."); $("#ptext").textContent = "Stopped"; };
+const spl = (amp) => 20 * Math.log10(Math.max(amp, 1e-12) / Math.SQRT2 / 2e-5);
+
+/* ---------------- project page ---------------- */
+function projPanel() {
+  const r = Core.refProps(S.mat);
+  $("#pm_dim").value = S.geo.dim === 3 ? "3D (extruded " + S.geo.shape + ", H = " + S.geo.H + " m)" : "2D (plane, per metre depth)";
+  $("#pm_dom").value = S.geo.domain === "exterior" ? "Exterior (BEM)" : "Interior (FEM)";
+  $("#pm_mat").value = (S.mat.name || S.mat.type) + ", c₀ = " + fmt(r.c, 4) + " m/s";
+  $("#pm_mesh").value = $("#stMesh").textContent;
+  $("#projStudies").innerHTML = studies.length ? studies.map((s) => '<div class="it" data-sid="' + s.id + '" tabindex="0">' + esc(s.name) + "</div>").join("") : '<div class="it small">No calculations yet. Go to Calculate and press Calculate.</div>';
+  $$("#projStudies .it[data-sid]").forEach((e) => (e.onclick = () => { $$("#projStudies .it").forEach((x) => x.classList.remove("sel")); e.classList.add("sel"); }));
+}
+const projSel = () => { const e = $("#projStudies .it.sel"); return e ? studies.find((s) => s.id === +e.dataset.sid) : null; };
+$("#pView").onclick = () => { const s = projSel(); if (s) { studies.forEach((x) => (x.checked = x === s)); } go("results"); };
+$("#pRemove").onclick = () => { const s = projSel(); if (s) { studies = studies.filter((x) => x !== s); projPanel(); resList(); } };
+
+/* ---------------- results ---------------- */
+let activeId = null, held = [], hold = false;
+function resList() {
+  $("#resList").innerHTML = studies.length ? studies.map((s) => '<label class="' + (s.id === activeId ? "it sel" : "it") + '" data-sid="' + s.id + '"><input type="checkbox" ' + (s.checked ? "checked" : "") + ' data-chk="' + s.id + '"> ' + esc(s.name) + "</label>").join("") : '<div class="it small">No calculations yet</div>';
+  $$("#resList [data-chk]").forEach((c) => (c.onchange = () => { const s = studies.find((x) => x.id === +c.dataset.chk); s.checked = c.checked; if (c.checked) activeId = s.id; resList(); fieldSel(); plotResults(); }));
+  $$("#resList label[data-sid]").forEach((l) => l.addEventListener("click", (e) => { if (e.target.tagName === "INPUT") return; activeId = +l.dataset.sid; }));
+  $("#selAll").checked = studies.length > 0 && studies.every((s) => s.checked);
+}
+$("#selAll").onchange = (e) => { studies.forEach((s) => (s.checked = e.target.checked)); resList(); fieldSel(); plotResults(); };
+const checked = () => studies.filter((s) => s.checked);
+function active() { const c = checked(); return c.find((s) => s.id === activeId) || c[0] || null; }
+$("#rRemove").onclick = () => { studies = studies.filter((s) => !s.checked); resList(); projPanel(); fieldSel(); plotResults(); };
+$("#rRename").onclick = () => {
+  const s = active(); if (!s) return;
+  const b = modal("Rename calculation", '<div class="row w"><label for="rnIn">Name:</label><input id="rnIn" type="text"></div><div class="btns"><button class="b" id="rnOk">Rename</button></div>');
+  const i = b.querySelector("#rnIn"); i.value = s.name; i.focus(); i.select();
+  const ok = () => { s.name = i.value.trim() || s.name; $("#modal").hidden = true; resList(); projPanel(); plotResults(); };
+  b.querySelector("#rnOk").onclick = ok; i.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+};
+$("#rCopy").onclick = () => copyText(S.ui.res.view === "field" ? vRes.csv() : pRes.csv(), "Data (CSV)");
+$("#rExport").onclick = $("#rCopy").onclick;
+$("#rHold").onclick = (e) => { hold = !hold; e.currentTarget.classList.toggle("on", hold); if (hold) held = pRes.series.filter((s) => s.kind !== "vline").map((s) => Object.assign({}, s, { dash: [5, 3] })); else held = []; plotResults(); };
+$("#rPlot").onclick = () => plotResults(true);
+const AW = (f) => { const f2 = f * f, ra = (12194 ** 2 * f2 * f2) / ((f2 + 20.6 ** 2) * Math.sqrt((f2 + 107.7 ** 2) * (f2 + 737.9 ** 2)) * (f2 + 12194 ** 2)); return 20 * Math.log10(ra) + 2.0; };
+const CW = (f) => { const f2 = f * f, rc = (12194 ** 2 * f2) / ((f2 + 20.6 ** 2) * (f2 + 12194 ** 2)); return 20 * Math.log10(rc) + 0.062; };
+function respSeries(s, k, q, band, wt) {
+  const F = s.frf.freqs, re = s.frf.probe[k].re, im = s.frf.probe[k].im, W = (f) => (wt === "A" ? AW(f) : wt === "C" ? CW(f) : 0);
+  if (band !== "narrow" && (q === "spl" || q === "abs")) {
+    const nb = band === "third" ? 3 : 1, x = [], y = [];
+    for (let b = -20 * nb; b < 15 * nb; b++) {
+      const fc = 1000 * Math.pow(2, b / nb), lo = fc * Math.pow(2, -0.5 / nb), hi = fc * Math.pow(2, 0.5 / nb);
+      let e = 0, n = 0; for (let i = 0; i < F.length; i++) if (F[i] >= lo && F[i] < hi) { e += (re[i] * re[i] + im[i] * im[i]) * Math.pow(10, W(F[i]) / 10); n++; }
+      if (n) { x.push(fc); const amp = Math.sqrt(e / n); y.push(q === "spl" ? spl(amp) : amp); }
+    }
+    return { x, y };
+  }
+  const y = [];
+  for (let i = 0; i < F.length; i++) {
+    const amp = Math.hypot(re[i], im[i]) * Math.pow(10, W(F[i]) / 20);
+    y.push(q === "spl" ? spl(amp) : q === "abs" ? amp : q === "re" ? re[i] : q === "phase" ? (Math.atan2(im[i], re[i]) * 180) / Math.PI : amp);
+  }
+  return { x: Array.from(F), y };
+}
+const QLAB = { spl: "Sound pressure level [dB re 20 µPa]", abs: "Pressure amplitude |p| [Pa]", re: "Re(p) [Pa]", phase: "Phase [°]" };
+function plotResults() {
+  const R = S.ui.res, sel = checked();
+  const isField = R.view === "field";
+  $("#cvRes").hidden = false;
+  if (!isField) {
+    stopAnim();
+    pRes.host.hidden = false; vRes.host.hidden = true; $("#tbRes").hidden = true; $("#tbResP").hidden = false;
+    $("#hintRes").textContent = "";
+    if (!sel.length) { pRes.set([], { empty: studies.length ? "Tick a calculation on the left" : "No calculations yet – go to Calculate", xlabel: "Frequency [Hz]", ylabel: QLAB[R.q] }); return; }
+    const kind = (active() || sel[0]).kind, series = [];
+    let ci = 0;
+    if (kind === "time") {
+      sel.filter((s) => s.kind === "time").forEach((s) => s.probes.forEach((p, k) => series.push({ x: Array.from(s.time.t, (t) => t * 1000), y: Array.from(s.time.probe[k]), label: (sel.length > 1 ? s.name + " – " : "") + p.name, color: LINEC[ci++ % 8], marker: false })));
+      pRes.set(held.concat(series), { xlabel: "Time [ms]", ylabel: "Pressure p(t) [Pa]", legendRight: true });
+      return;
+    }
+    const frfs = sel.filter((s) => s.kind === "frf"), eigs = sel.filter((s) => s.kind === "eig");
+    let logx = false;
+    frfs.forEach((s) => { const F = s.frf.freqs; if (F.length > 2 && F[F.length - 1] / F[0] > 8 && Math.abs(F[2] - F[1] - (F[1] - F[0])) > 1e-6 * F[1]) logx = true; if (R.band !== "narrow") logx = true; s.probes.forEach((p, k) => { const d = respSeries(s, k, R.q, R.band, R.wt); series.push({ x: d.x, y: d.y, label: (sel.length > 1 ? s.name + " – " : "") + p.name + (R.wt !== "Z" && (R.q === "spl" || R.q === "abs") ? " (" + R.wt + ")" : ""), color: LINEC[ci++ % 8], kind: R.band !== "narrow" ? "line" : "line" }); }); });
+    eigs.forEach((s) => { let fs = Array.from(s.eig.freqs); if (frfs.length) { const lo = Math.min(...frfs.map((f) => f.frf.freqs[0])), hi = Math.max(...frfs.map((f) => f.frf.freqs[f.frf.freqs.length - 1])); fs = fs.filter((f) => f >= lo && f <= hi); } series.push({ kind: "vline", x: fs, y: [], labels: frfs.length ? null : fs.map((f, i) => "" + (i + 1)), color: "#d62728", dash: [5, 4], lw: 1, label: "Eigenfrequencies" + (eigs.length > 1 ? " – " + s.name : "") }); });
+    const yl = R.q === "spl" && R.wt !== "Z" ? "Sound pressure level [dB(" + R.wt + ")]" : QLAB[R.q];
+    pRes.set(held.concat(series), { xlog: logx, xlabel: R.band === "narrow" ? "Frequency [Hz]" : (R.band === "third" ? "1/3-octave" : "Octave") + " band centre frequency [Hz]", ylabel: frfs.length ? yl : "", ylim: frfs.length ? null : [0, 1], legendRight: !frfs.length });
+    return;
+  }
+  pRes.host.hidden = true; vRes.host.hidden = false; $("#tbRes").hidden = false; $("#tbResP").hidden = true;
+  const s = active();
+  if (!s || !s.field || !s.field.values.length) { stopAnim(); vRes.set({ key: "none", dim: 2, pos: new Float32Array([0, 0, 0, 1, 1, 0]), tris: new Uint32Array(0), title: s ? "This calculation has no stored fields (tick “Store pressure fields” before calculating)" : "Tick a calculation on the left" }); $("#hintRes").textContent = ""; return; }
+  drawField(s, 0);
+  if (R.anim && (s.kind !== "frf" || R.q === "re" || s.kind === "time")) startAnim(); else stopAnim();
+}
+function fieldSel() {
+  const s = active(), R = S.ui.res, sel = $("#r_idx");
+  $("#r_tw").hidden = true; sel.parentElement.hidden = false;
+  if (!s) { sel.innerHTML = ""; return; }
+  $("#r_q").disabled = R.view === "field" && s.kind !== "frf";
+  if (s.kind === "frf") { $("#r_idxl").textContent = "Frequency:"; sel.innerHTML = Array.from(s.frf.freqs, (f, i) => '<option value="' + i + '">' + fmt(f, 5) + " Hz</option>").join(""); }
+  else if (s.kind === "eig") { $("#r_idxl").textContent = "Mode:"; sel.innerHTML = Array.from(s.eig.freqs, (f, i) => '<option value="' + i + '">Mode ' + (i + 1) + ": " + fmt(f, 5) + " Hz</option>").join(""); }
+  else { $("#r_idxl").textContent = "Time:"; sel.parentElement.hidden = true; $("#r_tw").hidden = false; const t = $("#r_t"); t.max = s.time.snapT.length - 1; t.value = Math.min(+t.value, s.time.snapT.length - 1); }
+  const n = s.kind === "time" ? s.time.snapT.length : sel.options.length;
+  if (S.ui.res.idx >= n) S.ui.res.idx = 0;
+  if (s.kind !== "time") sel.value = S.ui.res.idx;
+  const d3 = s.field && s.field.dim === 3 && s.method === "FEM";
+  $("#r_dispw").hidden = !d3; $("#r_layw").hidden = !(d3 && R.disp === "section");
+}
+$("#r_idx").onchange = (e) => { S.ui.res.idx = +e.target.value; plotResults(); };
+$("#r_t").oninput = (e) => { S.ui.res.idx = +e.target.value; const s = active(); if (s) drawField(s, 0); };
+$("#r_disp").addEventListener("change", () => fieldSel());
+let animRaf = 0, animPh = 0, animLast = 0;
+function startAnim() { if (animRaf) return; animLast = performance.now(); const step = (t) => { const s = active(); if (!s || !S.ui.res.anim || S.ui.res.view !== "field" || S.ui.page !== "results") { animRaf = 0; return; } const dt = (t - animLast) / 1000; animLast = t; if (s.kind === "time") { if (dt > 0.04 || true) { S.ui.res.idx = (S.ui.res.idx + 1) % s.time.snapT.length; $("#r_t").value = S.ui.res.idx; } } else animPh += dt * Math.PI * 1.2; drawField(s, animPh); animRaf = setTimeout(() => requestAnimationFrame(step), s.kind === "time" ? 45 : 30); }; animRaf = requestAnimationFrame(step); }
+function stopAnim() { if (animRaf) { clearTimeout(animRaf); cancelAnimationFrame(animRaf); } animRaf = 0; animPh = 0; }
+function drawField(s, phase) {
+  const R = S.ui.res, F = s.field, idx = Math.min(R.idx, F.values.length - 1), v = F.values[idx], n = F.pos.length / 3, vals = new Float32Array(n);
+  let q = s.kind === "frf" ? R.q : "re", unit = "", title = "";
+  const cph = Math.cos(phase), sph = Math.sin(phase);
+  if (s.kind === "eig") { for (let i = 0; i < n; i++) vals[i] = v.re[i] * cph; unit = "Mode shape (normalised) [-]"; title = "Mode " + (idx + 1) + ": " + fmt(s.eig.freqs[idx], 5) + " Hz"; }
+  else if (s.kind === "time") { for (let i = 0; i < n; i++) vals[i] = v.re[i]; unit = "Pressure [Pa]"; title = "t = " + fmt(s.time.snapT[idx] * 1000, 4) + " ms"; $("#r_tl").textContent = "Time: " + fmt(s.time.snapT[idx] * 1000, 4) + " ms (snapshot " + (idx + 1) + " of " + s.time.snapT.length + ")"; }
+  else {
+    for (let i = 0; i < n; i++) { const a = v.re[i], b = v.im[i]; vals[i] = q === "spl" ? spl(Math.hypot(a, b)) : q === "abs" ? Math.hypot(a, b) : q === "phase" ? (Math.atan2(b, a) * 180) / Math.PI : a * cph - b * sph; }
+    unit = QLAB[q]; title = fmt(s.frf.freqs[idx], 5) + " Hz";
+  }
+  // value range
+  let mn = Infinity, mx = -Infinity;
+  const usable = F.grid ? (i) => i >= F.grid.nG || !F.grid.inside[i] : () => true;
+  if (s.kind === "time") { if (!F._tmax) { let m = 0; F.values.forEach((vv) => { for (let i = 0; i < n; i++) if (usable(i)) m = Math.max(m, Math.abs(vv.re[i])); }); F._tmax = m || 1; } mn = -F._tmax; mx = F._tmax; }
+  else if (q === "re" || s.kind === "eig") { let m = 0; for (let i = 0; i < n; i++) if (usable(i)) m = Math.max(m, s.kind === "eig" ? Math.abs(v.re[i]) : Math.hypot(v.re[i], v.im[i])); mn = -m; mx = m || 1; }
+  else if (q === "phase") { mn = -180; mx = 180; }
+  else { for (let i = 0; i < n; i++) if (usable(i)) { mn = Math.min(mn, vals[i]); mx = Math.max(mx, vals[i]); } if (q === "spl") mn = Math.max(mn, mx - 60); if (q === "abs") mn = 0; }
+  const signed = s.kind !== "frf" || q === "re";
+  const cmap = R.cmap === "auto" ? (signed ? "coolwarm" : q === "phase" ? "jet" : "viridis") : R.cmap;
+  let tris = F.tris, cull = null, cullT = null;
+  const d3 = F.dim === 3;
+  if (d3 && s.method === "FEM") {
+    if (R.disp === "section") {
+      const sec = F.section, l = Math.max(0, Math.min(sec.nz, Math.round((+R.layer || 0) * sec.nz))), nb = sec.nb, base = sec.base, nt = base.length / 3;
+      const T = new Uint32Array(F.tris.length + base.length); T.set(F.tris); for (let i = 0; i < base.length; i++) T[F.tris.length + i] = base[i] + l * nb;
+      tris = T; cullT = new Array(T.length / 3).fill("front"); for (let t = F.tris.length / 3; t < T.length / 3; t++) cullT[t] = null;
+      title += "  ·  section z = " + fmt(sec.z[l], 3) + " m";
+    } else cull = "front";
+  } else if (d3) { cullT = new Array(F.tris.length / 3).fill(null); for (let t = F.surfStart; t < F.tris.length / 3; t++) cullT[t] = "back"; }
+  const sc = { key: "res" + s.id + (R.disp || ""), dim: F.dim, pos: F.pos, tris, vals, vmin: mn, vmax: mx, cmap, unit, title: s.name.replace(/ \d\d:.*/, "") + " – " + title, cull, cullT, markers: s.probes.map((p) => ({ kind: "probe", x: p.x, y: p.y, z: F.dim === 3 ? p.z : 0, label: p.name })), fills: F.dim === 2 && F.body ? [{ pts: F.body, color: "#9a9a9a" }] : null, edgesOK: true };
+  vRes.set(sc, true);
+  vRes.csv = () => { const L = ["x,y,z," + unit]; for (let i = 0; i < n; i++) if (usable(i)) L.push(F.pos[3 * i] + "," + F.pos[3 * i + 1] + "," + F.pos[3 * i + 2] + "," + vals[i]); return L.join("\n"); };
+  $("#hintRes").textContent = F.dim === 3 ? "Drag to rotate, Shift+drag to pan, wheel to zoom." : "Drag to pan, wheel to zoom.";
+}
+
+/* ---------------- start-up ---------------- */
+function init() {
+  vGeo = new View($("#cvGeo"), $("#tbGeo"));
+  vBc = new View($("#cvBc"), $("#tbBc"), { edges: false });
+  vBc.onPick = (g) => selectGroup(g);
+  pMat = new Plot($("#cvMat"), $("#tbMat"));
+  pCalc = new Plot($("#cvCalc"), $("#tbCalc"));
+  // results: one host with a plot and a field view
+  const host = $("#cvRes"), tb = $("#tbRes");
+  const tbP = document.createElement("div"); tbP.className = "tb"; tbP.id = "tbResP"; tb.after(tbP);
+  const c2 = document.createElement("div"); c2.className = "canvas"; c2.innerHTML = "<canvas></canvas>"; host.after(c2);
+  pRes = new Plot(c2, tbP);
+  vRes = new View(host, tb, { edges: false });
+  const hostP = pRes.host; // swap so hint sits in field view host
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(LSKEY) || localStorage.getItem("acousim.project.v1") || "null"); } catch (_) {}
+  const hot = window.claude && window.claude.hot;
+  const start = (data) => {
+    const p = (data && data.S) || saved;
+    if (p && p.geo) { S = merge(DEF(), p); }
+    syncInputs(); updTitle(); remesh(); matPanel(); calcInfo(); projPanel(); resList();
+    const pg = location.hash.slice(1) || (data && data.S && data.S.ui && data.S.ui.page) || "project";
+    go($("#p-" + pg) ? pg : "project");
+    if (mesh && (S.geo.dim === 2 || mesh.nn < 6000) && S.geo.domain === "interior" ? true : mesh && S.geo.domain === "exterior" && (mesh.dim === 2 || mesh.bgroup.length < 900)) setTimeout(runCalc, 60);
+  };
+  if (hot) { hot.snapshot(() => ({ S })); hot.ready ? hot.ready((d) => start(d)) : start(hot.data); } else start(null);
+}
+init();
+}
+
+</script>
+</body>
+</html>
