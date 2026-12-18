@@ -19,6 +19,9 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7", "pyinstaller>=6.0"]
 
+[project.scripts]
+sienna = "sienna.gui.app:main"
+
 [project.gui-scripts]
 sienna-gui = "sienna.gui.app:main"
 
