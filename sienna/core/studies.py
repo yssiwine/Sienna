@@ -11,11 +11,14 @@ KINDNAME = {"frf": "Frequency response", "eig": "Eigenfrequencies", "time": "Tim
 
 
 def field_of(mesh):
+    if mesh.dim == 1:
+        pos = np.zeros((mesh.nn, 3), np.float32)
+        pos[:, :mesh.nodes.shape[1]] = mesh.nodes
+        return {"dim": 1, "pos": pos, "segs": mesh.segs, "tris": None, "body": None, "grid": None}
     if mesh.dim == 2:
         pos = np.column_stack([mesh.nodes, np.zeros(mesh.nn)]).astype(np.float32)
         return {"dim": 2, "pos": pos, "tris": mesh.tris, "body": None, "grid": None}
-    return {"dim": 3, "pos": mesh.nodes.astype(np.float32), "tris": mesh.bfaces, "body": None, "grid": None,
-            "section": {"nb": mesh.nb, "nz": mesh.nz, "base": mesh.base.tris, "z": mesh.zl}}
+    return {"dim": 3, "pos": mesh.nodes.astype(np.float32), "tris": mesh.bfaces, "tets": mesh.tets, "body": None, "grid": None}
 
 
 def run(P, progress=lambda kind, fr, msg, live=None: None, mesh=None):

@@ -18,7 +18,8 @@ def default_project():
         "info": {"name": "Room 2D", "engineer": "", "location": "", "date": today(), "comment": ""},
         "geo": {"dim": 2, "domain": "interior", "shape": "rect", "Lx": 5, "Ly": 4, "R": 0.5, "cx": 2, "cy": 1.5,
                 "poly": "0, 0\n4, 0\n4, 3\n2, 4\n0, 3", "H": 2.5, "h": 0.15,
-                "hole": {"on": False, "cx": 2.5, "cy": 2, "r": 0.4}},
+                "hole": {"on": False, "cx": 2.5, "cy": 2, "r": 0.4},
+                "points": [], "lines": [], "areas": [], "volumes": []},
         "mat": {"type": "air", "name": "Air", "T": 20, "p0": 101325, "rho": 1000, "c": 1480, "eta": 0, "sigma": 20000, "d": 0.05},
         "bcs": {},
         "sources": [],
@@ -80,6 +81,70 @@ EXAMPLES = [
         "bcs": {"y = 0": {"type": "velocity", "vn": 0.01, "phase": 0}}, "sources": [], "inc": {"on": False, "A": 1, "phi": 0, "theta": 0},
         "probes": [{"name": "Front 1 m", "x": 0.15, "y": -1, "z": 0.2}, {"name": "Side 1 m", "x": 1.3, "y": 0.125, "z": 0.2}],
         "run": {"frf": True, "eig": False, "time": False}, "frf": {"f0": 50, "f1": 1000, "n": 25, "spacing": "log"}}),
+]
+
+
+def _free_examples():
+    from .core import geometry as G
+    # 1D: a duct that splits in two branches of different cross-section
+    d1 = {"dim": 1}
+    for a, b in [((0, 0), (1, 0)), ((1, 0), (2, 0.5)), ((1, 0), (2, -0.6))]:
+        G._add_line(d1, G._add_point(d1, *a), G._add_point(d1, *b))
+    d1["lines"][0]["S"] = 0.01
+    d1["lines"][1]["S"] = 0.005
+    d1["lines"][2]["S"] = 0.002
+    for p, name in zip(d1["points"], ["Inlet", "Junction", "Branch A", "Branch B"]):
+        p["name"] = name
+    # 2D: hall section with a vaulted ceiling (two arcs) and a column
+    d2 = {"dim": 2}
+    pts = [G._add_point(d2, x, y) for x, y in [(0, 0), (8, 0), (8, 4), (0, 4)]]
+    c = G._add_point(d2, 4, 1)
+    top = G._add_point(d2, 4, 6)
+    ls = [G._add_line(d2, pts[0], pts[1]), G._add_line(d2, pts[1], pts[2]), G._add_line(d2, pts[2], top, c),
+          G._add_line(d2, top, pts[3], c), G._add_line(d2, pts[3], pts[0])]
+    for lid, name in zip(ls, ["Floor", "Wall", "Ceiling", "Ceiling", "Wall"]):
+        d2["lines"][lid - 1]["name"] = name
+    G.add_circle(d2, 5.5, 1.5, 0.3, area=False)
+    n = len(d2["lines"])
+    for l in d2["lines"][n - 4:]:
+        l["name"] = "Column"
+    G._add_area(d2, ls + [l["id"] for l in d2["lines"][n - 4:]], "Hall")
+    # 3D: room with a rounded corner, extruded from its floor plan
+    d3 = {"dim": 3}
+    q = [G._add_point(d3, x, y) for x, y in [(0, 0), (4, 0), (5, 1), (5, 3), (0, 3)]]
+    cc = G._add_point(d3, 4, 1)
+    ls = [G._add_line(d3, q[0], q[1]), G._add_line(d3, q[1], q[2], cc), G._add_line(d3, q[2], q[3]),
+          G._add_line(d3, q[3], q[4]), G._add_line(d3, q[4], q[0])]
+    for lid, name in zip(ls, ["Wall y = 0", "Curved wall", "Wall x = 5", "Wall y = 3", "Wall x = 0"]):
+        d3["lines"][lid - 1]["name"] = name
+    a = G._add_area(d3, ls, "Floor")
+    G.add_extrusion(d3, a, 2.6, "Ceiling")
+    return d1, d2, d3
+
+
+_F1, _F2, _F3 = _free_examples()
+EXAMPLES += [
+    ("Branched duct 1D (free geometry)", {
+        "info": {"name": "Branched duct 1D", "comment": "Duct network from free geometry: a 1 m inlet duct (S = 100 cm²) splits into two branches of 50 and 20 cm². Piston at the inlet, anechoic branch ends."},
+        "geo": dict(_F1, domain="interior", shape="free", h=0.02),
+        "bcs": {"Inlet": {"type": "velocity", "vn": 0.01, "phase": 0}, "Branch A": {"type": "radiation"}, "Branch B": {"type": "radiation"}},
+        "sources": [], "probes": [{"name": "Inlet", "x": 0.05, "y": 0, "z": 0}, {"name": "Branch B", "x": 1.9, "y": -0.54, "z": 0}],
+        "run": {"frf": True, "eig": False, "time": True}, "frf": {"f0": 20, "f1": 1000, "n": 200, "spacing": "lin"},
+        "time": {"tend": 0.01, "dt": 0, "snaps": 120, "signal": {"type": "gauss", "f0": 800, "cycles": 3}}}),
+    ("Vaulted hall 2D (free geometry)", {
+        "info": {"name": "Vaulted hall 2D", "comment": "Free geometry: 8 m wide hall section with a vaulted ceiling made of two circular arcs, and a column. Absorbing floor (audience, α = 0.6)."},
+        "geo": dict(_F2, domain="interior", shape="free", h=0.12),
+        "bcs": {"Floor": {"type": "absorption", "alpha": 0.6}},
+        "sources": [{"name": "S1", "x": 1, "y": 1.5, "z": 0, "Q": 0.001, "on": True}],
+        "probes": [{"name": "Listener", "x": 7, "y": 1.2, "z": 0}],
+        "run": {"frf": True, "eig": True, "time": False}, "frf": {"f0": 20, "f1": 200, "n": 91, "spacing": "lin"}, "eig": {"n": 12, "fs": 0}}),
+    ("Room with a curved wall 3D (free geometry)", {
+        "info": {"name": "Curved room 3D", "comment": "Free geometry: floor plan with a rounded corner (circular arc), extruded 2.6 m. Absorbing ceiling (α = 0.5)."},
+        "geo": dict(_F3, domain="interior", shape="free", h=0.3),
+        "bcs": {"Ceiling": {"type": "absorption", "alpha": 0.5}},
+        "sources": [{"name": "S1", "x": 0.6, "y": 0.6, "z": 1.2, "Q": 0.001, "on": True}],
+        "probes": [{"name": "Listener", "x": 4.2, "y": 1.6, "z": 1.2}],
+        "run": {"frf": True, "eig": True, "time": False}, "frf": {"f0": 20, "f1": 150, "n": 66, "spacing": "lin"}, "eig": {"n": 12, "fs": 0}}),
 ]
 
 

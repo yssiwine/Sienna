@@ -1,6 +1,7 @@
 """Finite element method for the Helmholtz equation and the wave equation.
 
-Linear triangles (2D) and linear tetrahedra (3D). Time convention e^{+iωt}.
+Linear line elements (1D ducts with cross-section S), linear triangles (2D)
+and linear tetrahedra (3D). Time convention e^{+iωt}.
 Weak form per unit volume: (1/ρ)∇p·∇q − ω²/(ρc²) p q, boundary terms:
   impedance Z (outward):      + iω/Z ∫ p q
   normal velocity vₙ (into fluid): right-hand side iω vₙ ∫ q
@@ -30,7 +31,13 @@ def _assemble(n, E, vals):
 def build_fem(mesh):
     n = mesh.nn
     X = mesh.nodes
-    if mesh.dim == 2:
+    if mesh.dim == 1:
+        E = mesh.segs
+        L = np.linalg.norm(X[E[:, 1]] - X[E[:, 0]], axis=1)
+        S = mesh.S
+        Ke = (S / L)[:, None, None] * np.array([[1.0, -1.0], [-1.0, 1.0]])[None]
+        Me = (S * L / 6)[:, None, None] * np.array([[2.0, 1.0], [1.0, 2.0]])[None]
+    elif mesh.dim == 2:
         E = mesh.tris
         x, y = X[E, 0], X[E, 1]
         A2 = (x[:, 1] - x[:, 0]) * (y[:, 2] - y[:, 0]) - (x[:, 2] - x[:, 0]) * (y[:, 1] - y[:, 0])
@@ -55,7 +62,12 @@ def build_fem(mesh):
     groups = []
     for gi in range(len(mesh.groups)):
         sel = mesh.bgroup == gi
-        if mesh.dim == 2:
+        if mesh.dim == 1:
+            F = mesh.bnodes[sel][:, None]
+            Ce = mesh.bS[sel][:, None, None]
+            le = mesh.bS[sel][:, None]
+            area = float(mesh.bS[sel].sum())
+        elif mesh.dim == 2:
             F = mesh.bedges[sel]
             L = np.linalg.norm(X[F[:, 1]] - X[F[:, 0]], axis=1)
             Ce = (L / 6)[:, None, None] * (np.ones((2, 2)) + np.eye(2))[None]
