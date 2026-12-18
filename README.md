@@ -2,52 +2,48 @@
 
 Acoustic simulations with the finite element method (FEM) and the boundary element method (BEM), with a desktop user interface in the style of the Sonocat software.
 
-Sienna is a Python program. You get it with `git clone`, install its packages in a `.venv` in the repository folder, start it from PowerShell, and keep it up to date with `git pull`. You can also build a stand-alone `Sienna.exe` that runs on computers without Python.
+Sienna is a Python program. You get it with `git clone`, install it in a `.venv` in the repository folder, start it from PowerShell with `.venv\Scripts\sienna-gui.exe`, and keep it up to date with `git pull`. You can also build a stand-alone `Sienna.exe` that runs on computers without Python.
 
 ![Calculate page with the live response of the 2D room example](docs/calculate.png)
 
 ## Install on Windows (first time)
 
-You need **Python 3.10 or newer** (<https://www.python.org/downloads/>, tick “Add python.exe to PATH”) and **Git** (<https://git-scm.com/download/win>). In PowerShell, in the folder where you want Sienna:
+You need **Python 3.10 or newer** (<https://www.python.org/downloads/>, tick “Add python.exe to PATH”) and **Git** (<https://git-scm.com/download/win>). In PowerShell:
 
 ```powershell
+cd $HOME
 git clone https://github.com/yssiwine/Sienna.git
 cd Sienna
 python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
-If PowerShell refuses to run `Activate.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` and try again.
+This installs numpy, scipy, matplotlib and PySide6 in `.venv` and creates the program `.venv\Scripts\sienna-gui.exe`. You never need to activate the environment, so the PowerShell execution policy does not matter.
 
 ## Start Sienna
 
 ```powershell
-cd Sienna
-.venv\Scripts\Activate.ps1
-python -m sienna
+cd $HOME\Sienna
+.venv\Scripts\sienna-gui.exe
 ```
 
 ## Update
 
 ```powershell
-cd Sienna
+cd $HOME\Sienna
 git pull
-.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python -m sienna
+.venv\Scripts\python.exe -m pip install -e .
 ```
 
-`pip install -r requirements.txt` only does something when the list of packages has changed, so you can always run it after `git pull`.
+Because Sienna is installed with `-e` (editable), `git pull` alone already brings the new code; the second line only matters when new packages are needed, and is quick otherwise.
 
 ## Build a stand-alone Sienna.exe (optional)
 
-With the `.venv` active:
-
 ```powershell
-pip install pyinstaller
-python -m PyInstaller --noconfirm --clean sienna.spec
+cd $HOME\Sienna
+.venv\Scripts\python.exe -m pip install pyinstaller
+.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean sienna.spec
 ```
 
 The program is written to `dist\Sienna\`. Start `dist\Sienna\Sienna.exe`; to give Sienna to someone else, zip and send the whole `dist\Sienna` folder (Python is not needed on their computer).
@@ -60,9 +56,8 @@ The same build also runs on GitHub: every version tag (for example `v1.1.0`) att
 git clone https://github.com/yssiwine/Sienna.git
 cd Sienna
 python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-python -m sienna
+.venv/bin/python -m pip install -e .
+.venv/bin/sienna-gui
 ```
 
 ## Workflow
@@ -111,7 +106,8 @@ python -m pytest
 ## Repository layout
 
 ```
-requirements.txt     Python packages
+pyproject.toml       package description; creates the sienna-gui program
+requirements.txt     the same Python packages, for pip install -r
 sienna.spec          PyInstaller build description
 sienna/core/         meshing, materials, FEM and BEM solvers (numpy / scipy)
 sienna/gui/          the PySide6 user interface (pages, plots, solver thread)

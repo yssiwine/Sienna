@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sienna"
+version = "1.1.0"
+description = "FEM/BEM acoustic simulations with a desktop user interface"
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "PySide6>=6.5",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=7", "pyinstaller>=6.0"]
+
+[project.gui-scripts]
+sienna-gui = "sienna.gui.app:main"
+
+[tool.setuptools.packages.find]
+include = ["sienna*"]
+
+[tool.setuptools.package-data]
+sienna = ["resources/*"]
