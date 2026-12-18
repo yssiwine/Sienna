@@ -62,7 +62,7 @@ The icon column on the left walks you through a model, as in Sonocat:
 
 ![Pressure field in the 3D shoebox room, horizontal section and walls](docs/results-3d.png)
 
-Projects are saved as `.json` files (File menu). The file format is the same as the browser version, so project files can be opened in both. Calculation results are not stored in the file; press Calculate after opening a project. The File menu also holds five examples.
+Projects are saved as `.json` files (File menu). Project files from the earlier browser version open as well. Calculation results are not stored in the file; press Calculate after opening a project. The File menu also holds five examples.
 
 ## Analyses
 
@@ -92,8 +92,6 @@ pip install pytest
 python -m pytest
 ```
 
-For the 2D examples the Python solvers give the same numbers as the browser version.
-
 ## Repository layout
 
 ```
@@ -107,13 +105,7 @@ sienna/core/         meshing, materials, FEM and BEM solvers (numpy / scipy)
 sienna/gui/          the PySide6 user interface (pages, plots, solver thread)
 sienna/project.py    project defaults, examples, JSON files
 tests/               checks against analytic solutions
-
-src/, build.js, index.html   the earlier browser version (JavaScript)
 ```
-
-## Browser version
-
-The first version of Sienna runs in a web browser: open `index.html`, or <https://yssiwine.github.io/Sienna/>. Its source is in `src/` (`core.js` solvers, `main.js` user interface); `node build.js` rebuilds `index.html`. Every push to `main` publishes it to GitHub Pages through `.github/workflows/pages.yml`.
 
 ## Licence
 

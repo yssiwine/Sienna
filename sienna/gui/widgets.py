@@ -16,7 +16,7 @@ TAB10 = ["#1f77b4", "#ff7f0e", "#2ca02c", "#d62728", "#9467bd", "#8c564b", "#e37
 
 
 def fmt(v, d=4):
-    """Number formatting as in the browser version."""
+    """Compact number formatting for read-only fields."""
     try:
         v = float(v)
     except (TypeError, ValueError):

@@ -1,7 +1,7 @@
 """Project model: defaults, examples and file handling.
 
 A project is a plain dict that is saved as JSON. The format is the same as the
-browser version of Sienna, so project files can be exchanged between both.
+earlier browser version of Sienna, so its project files still open.
 """
 import copy
 import datetime
