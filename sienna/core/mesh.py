@@ -247,11 +247,21 @@ def mesh3d(geo):
                 base=m2, nb=nb, nz=nz, zl=zl, H=H, h=h, outer=m2.outer, holes=m2.holes)
 
 
+def is_free(geo):
+    return geo.get("shape") == "free" or int(geo.get("dim", 2)) == 1
+
+
 def make_mesh(geo):
+    from . import geometry
+    if is_free(geo):
+        g = geo if geo.get("shape") == "free" else dict(geo, **geometry.from_template(geo))
+        return geometry.mesh(g)
     return mesh3d(geo) if int(geo.get("dim", 2)) == 3 else mesh2d(geo)
 
 
 def n_boundary(mesh, exterior):
+    if mesh.dim == 1:
+        return len(mesh.bnodes)
     if mesh.dim == 2:
         return len(mesh.bem) if exterior else len(mesh.bgroup)
     return len(mesh.bgroup)
@@ -261,6 +271,10 @@ def mesh_estimate(geo):
     """Rough number of nodes, used to refuse meshes that would be too large."""
     h = max(float(geo["h"]), 1e-6)
     s = geo.get("shape")
+    if is_free(geo):
+        from . import geometry
+        g = geo if s == "free" else dict(geo, **geometry.from_template(geo))
+        return geometry.estimate(g)
     if s == "rect":
         A = float(geo["Lx"]) * float(geo["Ly"])
     elif s == "circle":
@@ -274,8 +288,65 @@ def mesh_estimate(geo):
 
 
 # ---------------------------------------------------------------- point location
+def _cells(mesh):
+    return mesh.segs if mesh.dim == 1 else mesh.tris if mesh.dim == 2 else mesh.tets
+
+
+def _bary(mesh, p, cand):
+    """Barycentric weights of point p in the elements cand, (k, nen)."""
+    X = mesh.nodes
+    E = _cells(mesh)[cand]
+    if mesh.dim == 1:
+        a, b = X[E[:, 0]], X[E[:, 1]]
+        d = b - a
+        t = ((p[:len(a[0])] - a) * d).sum(1) / np.maximum((d * d).sum(1), 1e-300)
+        off = np.linalg.norm(a + t[:, None] * d - p[:len(a[0])], axis=1) / np.sqrt(np.maximum((d * d).sum(1), 1e-300))
+        return np.column_stack([1 - t, t]), off
+    nd = mesh.dim
+    V = X[E][:, :, :nd]
+    T = np.transpose(V[:, 1:] - V[:, :1], (0, 2, 1))  # (k, nd, nd)
+    rhs = (np.asarray(p[:nd], float) - V[:, 0])[..., None]
+    with np.errstate(all="ignore"):
+        l = np.linalg.solve(T, rhs)[..., 0]
+    w = np.column_stack([1 - l.sum(1), l])
+    return w, None
+
+
+def _search(mesh, p, k=24):
+    """Element and weights for point p; checks the k elements with the nearest centroids first."""
+    from scipy.spatial import cKDTree
+    E = _cells(mesh)
+    tree = getattr(mesh, "_ctree", None)
+    if tree is None:
+        tree = cKDTree(mesh.nodes[E].mean(1))
+        mesh._ctree = tree
+    p = np.asarray(p, float)
+    q = np.zeros(mesh.nodes.shape[1])
+    q[:min(len(p), len(q))] = p[:len(q)]
+    for kk in (min(k, len(E)), len(E)):
+        _, cand = tree.query(q, k=kk)
+        cand = np.atleast_1d(cand)
+        w, off = _bary(mesh, q, cand)
+        if mesh.dim == 1:
+            bad = np.maximum(np.maximum(-w[:, 0], -w[:, 1]), 0) + off
+        else:
+            bad = np.nan_to_num((-w).max(1), nan=1e9)
+        j = int(bad.argmin())
+        if bad[j] <= 1e-9 or kk == len(E):
+            return int(cand[j]), w[j], float(bad[j])
+    return int(cand[j]), w[j], float(bad[j])  # pragma: no cover
+
+
 def locate(mesh, p):
     """Element nodes and interpolation weights at point p. Returns dict(nodes, w, outside)."""
+    if mesh.dim == 3 and getattr(mesh, "base", None) is None or mesh.dim == 1:
+        e, w, bd = _search(mesh, p)
+        outside = False
+        if bd > 1e-9:
+            w = np.maximum(w, 0)
+            w /= w.sum()
+            outside = bd > 0.05
+        return {"nodes": _cells(mesh)[e].copy(), "w": w, "outside": outside}
     if mesh.dim == 2:
         X = mesh.nodes
         T = mesh.tris
@@ -306,3 +377,25 @@ def locate(mesh, p):
     nodes = np.concatenate([l * mesh.nb + b2["nodes"], (l + 1) * mesh.nb + b2["nodes"]])
     w = np.concatenate([b2["w"] * (1 - t), b2["w"] * t])
     return {"nodes": nodes, "w": w, "outside": b2["outside"] or z < -1e-9 or z > mesh.H + 1e-9}
+
+
+def contains(mesh, pts, tol=1e-9):
+    """True for the points (k, 2 or 3) that lie inside the meshed domain (1D: on a duct)."""
+    pts = np.atleast_2d(np.asarray(pts, float))
+    if mesh.dim == 2:  # even-odd rule over all boundary edges
+        X = mesh.nodes
+        a, b = X[mesh.bedges[:, 0]], X[mesh.bedges[:, 1]]
+        x, y = pts[:, 0][:, None], pts[:, 1][:, None]
+        out = np.zeros(len(pts), bool)
+        for c0 in range(0, len(a), 2048):
+            ax, ay, bx, by = a[c0:c0 + 2048, 0], a[c0:c0 + 2048, 1], b[c0:c0 + 2048, 0], b[c0:c0 + 2048, 1]
+            cond = (ay > y) != (by > y)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                xc = (bx - ax) * (y - ay) / (by - ay) + ax
+            out ^= (cond & (x < xc)).sum(1) % 2 == 1
+        return out
+    res = np.zeros(len(pts), bool)
+    for i, p in enumerate(pts):
+        _, _, bd = _search(mesh, p)
+        res[i] = bd <= (1e-3 if mesh.dim == 1 else tol)
+    return res

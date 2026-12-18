@@ -19,7 +19,9 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install packages
-        run: pip install -r requirements.txt pytest
+        run: |
+          sudo apt-get update && sudo apt-get install -y libglu1-mesa libxcursor1 libxft2 libxinerama1
+          pip install -r requirements.txt pytest
       - name: Check the solvers against analytic solutions
         run: python -m pytest -q
 

@@ -243,7 +243,7 @@ class MainWindow(QMainWindow):
         _, c = ref_props(self.P["mat"])
         fmax = c / (6 * float(self.P["geo"]["h"]))
         s = ("BEM: {:,} boundary elements".format(n_boundary(m, True)) if ext else
-             "FEM: {:,} nodes, {:,} {}".format(m.nn, m.ne, "tetrahedra" if m.dim == 3 else "triangles"))
+             "FEM: {:,} nodes, {:,} {}".format(m.nn, m.ne, {1: "line elements", 2: "triangles", 3: "tetrahedra"}[m.dim]))
         return s + "  ·  max. frequency ≈ %s Hz" % fmt(fmax, 3)
 
     def update_status(self):
@@ -492,7 +492,7 @@ class MainWindow(QMainWindow):
         P = self.P
         rho, c = ref_props(P["mat"])
         rows = [("Project", P["info"]["name"]),
-                ("Geometry", "%s %s, %s" % ("3D" if int(P["geo"]["dim"]) == 3 else "2D", P["geo"]["shape"], P["geo"]["domain"])),
+                ("Geometry", "%dD %s, %s" % (int(P["geo"]["dim"]), P["geo"]["shape"], P["geo"]["domain"])),
                 ("Mesh", self.mesh_text()),
                 ("Material", "%s (ρ₀ = %s kg/m³, c₀ = %s m/s)" % (P["mat"].get("name"), fmt(rho), fmt(c))),
                 ("Boundaries", "; ".join("%s: %s" % (k, bc_text(v)) for k, v in P["bcs"].items()) or "all rigid"),
@@ -510,7 +510,7 @@ class MainWindow(QMainWindow):
 
 
 GUIDE = """<p><b>1. Project</b> – name the project and see the calculations you have run.</p>
-<p><b>2. Geometry</b> – choose 2D or 3D, an interior problem (fluid inside the shape, solved with FEM) or an exterior problem (a body in free field, solved with BEM), the shape and the element size. Use about 6 elements per wavelength at the highest frequency.</p>
+<p><b>2. Geometry</b> – choose 1D (ducts), 2D or 3D, an interior problem (fluid inside the shape, solved with FEM) or an exterior problem (a body in free field, solved with BEM), the shape and the element size. With <i>Free geometry</i> you build the model from points, lines (straight or circular arcs), areas and volumes, or with the quick shapes. Use about 6 elements per wavelength at the highest frequency.</p>
 <p><b>3. Materials</b> – air from temperature and pressure, any fluid with a loss factor, or a porous absorber (Miki model).</p>
 <p><b>4. Boundaries</b> – click a boundary and set rigid, normal velocity, pressure, impedance, absorption coefficient or radiation (ρc). Add point sources, and for exterior problems an incident plane wave.</p>
 <p><b>5. Calculate</b> – choose frequency response, eigenfrequencies and/or time domain, add result points and press Calculate.</p>
@@ -518,7 +518,7 @@ GUIDE = """<p><b>1. Project</b> – name the project and see the calculations yo
 <p>Projects are saved as .json files (File menu). Calculations are not stored in the file; press Calculate after opening it.</p>"""
 
 ABOUT = """<p><b>Sienna %s</b> – acoustic finite and boundary element calculations.</p>
-<p>FEM: linear Helmholtz equation with linear triangles (2D) and tetrahedra (3D, extruded meshes), sparse LU solver (SciPy). Eigenfrequencies by shift-invert Lanczos (ARPACK). Time domain by Newmark average acceleration.</p>
+<p>FEM: linear Helmholtz equation with linear line elements (1D ducts), triangles (2D) and tetrahedra (3D), sparse LU solver (SciPy). Free geometry is meshed with gmsh (gmsh.info, GPL). Eigenfrequencies by shift-invert Lanczos (ARPACK). Time domain by Newmark average acceleration.</p>
 <p>BEM: direct collocation with constant elements, CHIEF points against irregular frequencies, plane-wave and monopole incident fields.</p>
 <p>Checked against analytic room modes, plane waves in ducts, a pulse in a duct, a pulsating and a scattering cylinder, and a monopole radiated by a 3D boundary element model.</p>
 <p>MIT licence.</p>"""

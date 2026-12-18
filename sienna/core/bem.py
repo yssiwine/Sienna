@@ -11,7 +11,7 @@ import numpy as np
 from scipy.special import j0, j1, y0, y1
 
 from .materials import TAU, material
-from .mesh import make_mesh, in_poly
+from .mesh import make_mesh, contains
 from .signals import freq_list
 from .fem import bc_impedance
 
@@ -192,6 +192,8 @@ def greens(dim, k, r):
 def bem_setup(P):
     geo = dict(P["geo"], hole={"on": False})
     mesh = make_mesh(geo)
+    if mesh.dim == 1:
+        raise ValueError("The exterior (BEM) problem needs a 2D or 3D geometry")
     el = Elements(mesh)
     dim = mesh.dim
     bcs = [(P.get("bcs") or {}).get(g) or {"type": "rigid"} for g in mesh.groups]
@@ -206,16 +208,16 @@ def bem_setup(P):
         es = np.arange(st // 3, mesh.ne, st)[:nC]
         chief = X[mesh.tets[es]].mean(1)
     # field grid around the body (z = H/2 in 3D)
-    op = np.array(mesh.outer, float)
-    (minx, miny), (maxx, maxy) = op.min(0), op.max(0)
+    lo, hi = mesh.nodes.min(0), mesh.nodes.max(0)
+    (minx, miny), (maxx, maxy) = lo[:2], hi[:2]
     ext = max(maxx - minx, maxy - miny) * float((P.get("bem") or {}).get("extent", 1.5))
     x0, x1, y0_, y1_ = minx - ext, maxx + ext, miny - ext, maxy + ext
     nx = 81 if dim == 2 else 51
     ny = max(11, round(nx * (y1_ - y0_) / (x1 - x0)))
-    zf = mesh.H / 2 if dim == 3 else 0.0
+    zf = (lo[2] + hi[2]) / 2 if dim == 3 else 0.0
     gx, gy = np.meshgrid(np.linspace(x0, x1, nx), np.linspace(y0_, y1_, ny))
     gpts = np.column_stack([gx.ravel(), gy.ravel(), np.full(gx.size, zf)])
-    gin = in_poly(gpts[:, 0], gpts[:, 1], mesh.outer)
+    gin = contains(mesh, gpts[:, :dim])
     gt = []
     for j in range(ny - 1):
         for i in range(nx - 1):
@@ -237,7 +239,7 @@ def bem_setup(P):
     if gin.any():
         dd = ((gpts[gin][:, None, :] - cc[None]) ** 2).sum(-1)
         near_el[gin] = dd.argmin(1)
-    field = {"dim": dim, "pos": pos.astype(np.float32), "tris": tris, "body": mesh.outer,
+    field = {"dim": dim, "pos": pos.astype(np.float32), "tris": tris, "body": {"pos": mesh.nodes[:, :2], "tris": mesh.tris} if dim == 2 else None,
              "grid": {"nG": nG, "inside": gin}, "surfStart": len(gt) if dim == 3 else -1}
     zc = (lambda p: float(p.get("z") or 0)) if dim == 3 else (lambda p: 0.0)
     probes = [{"name": p["name"], "x": np.array([float(p["x"]), float(p["y"]), zc(p)])} for p in P.get("probes", [])]

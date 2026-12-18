@@ -1,5 +1,6 @@
 """The Results page: response curves and pressure fields."""
 import numpy as np
+import scipy.sparse as sp
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QFileDialog, QInputDialog, QLabel, QListWidget,
                                QListWidgetItem, QSlider, QVBoxLayout, QWidget)
@@ -8,7 +9,7 @@ from matplotlib.colors import Normalize
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
 from .pages import columns
-from .views import body_patch, draw_markers, eye_vector, face_normals, set_equal_3d
+from .views import body_patch, draw_markers, eye_vector, face_average, face_normals, set_equal_3d, slice_tets
 from .widgets import Form, PlotCanvas, cyan, empty_message, fmt, group, hbox, style_axes, LINEC
 
 QLAB = {"spl": "Sound pressure level [dB re 20 µPa]", "abs": "Pressure amplitude |p| [Pa]", "re": "Re(p) [Pa]", "phase": "Phase [°]"}
@@ -456,16 +457,20 @@ class ResultsPage:
         norm = Normalize(mn, mx)
         cm_ = cm.get_cmap(cmap) if hasattr(cm, "get_cmap") else __import__("matplotlib").colormaps[cmap]
         pos = np.asarray(F["pos"], float)
-        d3 = F["dim"] == 3
+        dim = F["dim"]
+        d3 = dim == 3
         full_title = s["name"].split(" (")[0] + " – " + title
-        key = (s["id"], R.get("disp"), R.get("layer"), cmap, d3)
+        key = (s["id"], R.get("disp"), R.get("layer"), cmap, dim)
         if update and self._field is not None and self._field["key"] == key:
             fd = self._field
-            if not d3:
+            if dim == 2:
                 fd["art"].set_array(vals)
                 fd["art"].set_clim(mn, mx)
+            elif dim == 1:
+                fd["art"].set_array(vals[fd["segs"]].mean(1))
+                fd["art"].set_clim(mn, mx)
             else:
-                fd["art"].set_facecolor(cm_(norm(vals[fd["faces"]].mean(1))))
+                fd["art"].set_facecolor(cm_(norm(fd["W"] @ vals)))
             fd["sm"].set_clim(mn, mx)
             fd["ax"].set_title(full_title, fontsize=10)
             self.plot.draw()
@@ -473,11 +478,26 @@ class ResultsPage:
             return
         ax = self.plot.new_axes("3d" if d3 else None)
         fd = {"key": key, "ax": ax, "study": s}
-        if not d3:
+        if dim == 1:
+            from matplotlib.collections import LineCollection
+            segs = np.asarray(F["segs"])
+            art = LineCollection(pos[segs][:, :, :2], cmap=cm_, norm=norm, linewidths=7, capstyle="round")
+            art.set_array(vals[segs].mean(1))
+            ax.add_collection(art)
+            ax.autoscale_view()
+            ax.set_aspect("equal", adjustable="datalim")
+            ax.margins(0.05)
+            ax.set_xlabel("x [m]")
+            ax.set_ylabel("y [m]")
+            draw_markers(ax, {"probes": s["probes"], "sources": []}, False)
+            fd["art"], fd["segs"] = art, segs
+            self.hint.setText("Ducts coloured by the value along them. Use the toolbar to pan and zoom.")
+        elif dim == 2:
             tris = np.asarray(F["tris"])
             art = ax.tripcolor(pos[:, 0], pos[:, 1], tris, vals, shading="gouraud", cmap=cm_, vmin=mn, vmax=mx)
-            if F.get("body"):
-                ax.add_patch(body_patch(F["body"]))
+            if F.get("body") is not None:
+                bp = body_patch(F["body"])
+                ax.add_collection(bp) if hasattr(bp, "get_paths") else ax.add_patch(bp)
             ax.set_aspect("equal")
             ax.set_xlabel("x [m]")
             ax.set_ylabel("y [m]")
@@ -486,13 +506,13 @@ class ResultsPage:
             self.hint.setText("Use the toolbar to pan and zoom.")
         else:
             ax.view_init(*getattr(self, "view3d", (25, -60)))
-            faces, title_extra = self._faces3d(s, ax)
+            verts, W, title_extra = self._faces3d(s, ax)
             full_title += title_extra
-            art = Poly3DCollection(pos[faces], facecolors=cm_(norm(vals[faces].mean(1))), edgecolors="none")
-            ax.add_collection3d(art)
+            art = Poly3DCollection(verts, facecolors=cm_(norm(W @ vals)), edgecolors="none")
+            ax.add_collection3d(art, autolim=False)
             set_equal_3d(ax, pos)
             draw_markers(ax, {"probes": s["probes"], "sources": []}, True)
-            fd["art"], fd["faces"] = art, faces
+            fd["art"], fd["W"] = art, W
             self.hint.setText("Drag to rotate; the view is redrawn when you release the mouse.")
         sm = cm.ScalarMappable(norm=norm, cmap=cm_)
         if d3:
@@ -511,24 +531,30 @@ class ResultsPage:
         self._update_csv(pos, vals, usable, unit)
 
     def _faces3d(self, s, ax):
-        """Faces to show in 3D: far walls (cut-away), a horizontal section, or BEM grid plus body."""
+        """Polygons to show in 3D and the matrix that maps node values to them:
+        far walls (cut-away), a horizontal section through the tetrahedra, or BEM grid plus body."""
         F = s["field"]
         R = self.app.P["ui"]["res"]
         pos = np.asarray(F["pos"], float)
         tris = np.asarray(F["tris"])
         eye = eye_vector(ax)
+        extra = ""
         if s["method"] == "FEM":
-            back = face_normals(pos, tris) @ eye < 0
-            walls = tris[back]
-            if R.get("disp") == "section":
-                sec = F["section"]
-                l = int(max(0, min(sec["nz"], round(float(R.get("layer", 0.5)) * sec["nz"]))))
-                return np.vstack([walls, np.asarray(sec["base"]) + l * sec["nb"]]), "  ·  section z = %s m" % fmt(sec["z"][l], 3)
-            return walls, ""
+            faces = tris[face_normals(pos, tris) @ eye < 0]
+            verts, W = list(pos[faces]), face_average(faces, len(pos))
+            if R.get("disp") == "section" and F.get("tets") is not None:
+                z0, z1 = pos[:, 2].min(), pos[:, 2].max()
+                z = z0 + (z1 - z0) * min(0.999, max(0.001, float(R.get("layer", 0.5))))
+                sv, sW = slice_tets(pos, np.asarray(F["tets"]), z)
+                verts += sv
+                W = sp.vstack([W, sW]).tocsr()
+                extra = "  ·  section z = %s m" % fmt(z, 3)
+            return verts, W, extra
         ss = F["surfStart"]
         grid, body = tris[:ss], tris[ss:]
         front = face_normals(pos, body) @ eye > 0
-        return np.vstack([grid, body[front]]), ""
+        faces = np.vstack([grid, body[front]])
+        return list(pos[faces]), face_average(faces, len(pos)), extra
 
     def _update_csv(self, pos, vals, usable, unit):
         lines = ["x,y,z," + unit]

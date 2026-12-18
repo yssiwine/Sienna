@@ -2,11 +2,12 @@
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QPixmap, QIcon
-from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
                                QListWidget, QListWidgetItem, QPlainTextEdit, QProgressBar, QScrollArea, QTableWidget,
                                QToolButton, QVBoxLayout, QWidget)
 
-from ..core import ref_props, material, freq_list, MATLIB, in_poly, n_boundary
+from ..core import ref_props, material, freq_list, MATLIB, n_boundary
+from ..core.mesh import contains
 from ..core.materials import porous_layer
 from .views import MeshView, group_color
 from .widgets import (Form, PlotCanvas, cyan, fmt, group, hbox, note, parse_float, readonly, separator, style_axes,
@@ -102,7 +103,7 @@ class ProjectPage:
         f = Form(wide=True)
         from .. import __version__
         f.row("Version:", readonly("Sienna %s (Python desktop)" % __version__))
-        f.row("FEM:", readonly("Linear triangles (2D) / tetrahedra (3D), sparse LU (SciPy)"))
+        f.row("FEM:", readonly("Linear line elements (1D) / triangles (2D) / tetrahedra (3D), sparse LU (SciPy); meshes by gmsh"))
         f.row("BEM:", readonly("Constant elements, collocation, CHIEF points"))
         f.row("Time convention:", readonly("e^{+iωt}, pressure in Pa (peak)"))
         gl.addWidget(f)
@@ -112,7 +113,15 @@ class ProjectPage:
         P = self.app.P
         rho, c = ref_props(P["mat"])
         g = P["geo"]
-        self.dim.setText("3D (extruded %s, H = %s m)" % (g["shape"], g["H"]) if int(g["dim"]) == 3 else "2D (plane, per metre depth)")
+        d = int(g["dim"])
+        if g.get("shape") == "free":
+            n = {k: len(g.get(k) or []) for k in ("points", "lines", "areas", "volumes")}
+            what = {1: "%(lines)d ducts" % n, 2: "%(areas)d areas, %(lines)d lines" % n, 3: "%(volumes)d volumes, %(areas)d areas" % n}[d]
+            self.dim.setText("%dD free geometry (%s)" % (d, what))
+        else:
+            self.dim.setText({1: "1D (straight duct, L = %s m)" % g.get("Lx"),
+                              2: "2D (plane, per metre depth)",
+                              3: "3D (extruded %s, H = %s m)" % (g["shape"], g["H"])}[d])
         self.dom.setText("Exterior (BEM)" if g.get("domain") == "exterior" else "Interior (FEM)")
         self.mat.setText("%s, c₀ = %s m/s" % (P["mat"].get("name") or P["mat"]["type"], fmt(c, 4)))
         self.mesh.setText(self.app.mesh_text())
@@ -148,109 +157,7 @@ class ProjectPage:
 
 
 # ====================================================================== Geometry
-class GeometryPage:
-    def __init__(self, app):
-        self.app = app
-        B = app.binder
-        self.widget, L, R = columns()
-        g, gl = group("Settings")
-        fw = Form(wide=True)
-        fw.row("Dimension:", B.combo("geo.dim", [(2, "2D (plane)"), (3, "3D (extruded)")]), bold=True)
-        fw.row("Problem type:", B.combo("geo.domain", [("interior", "Interior – fluid inside shape (FEM)"), ("exterior", "Exterior – body in free field (BEM)")]), bold=True)
-        fw.row("Shape:", B.combo("geo.shape", [("rect", "Rectangle / box"), ("circle", "Circle / cylinder"), ("lshape", "L-shape"), ("polygon", "Polygon (vertices)")]))
-        gl.addWidget(fw)
-        gl.addWidget(separator())
-        f2 = Form()
-        f2.row("Length Lx:", B.num("geo.Lx"), "[m]")
-        f2.row("Width Ly:", B.num("geo.Ly"), "[m]")
-        B.show_if(f2, lambda P: P["geo"]["shape"] in ("rect", "lshape"))
-        gl.addWidget(f2)
-        f3 = Form()
-        f3.row("Cut-out in x:", B.num("geo.cx"), "[m]")
-        f3.row("Cut-out in y:", B.num("geo.cy"), "[m]")
-        B.show_if(f3, lambda P: P["geo"]["shape"] == "lshape")
-        gl.addWidget(f3)
-        f4 = Form()
-        f4.row("Radius R (centre at 0,0):", B.num("geo.R"), "[m]")
-        B.show_if(f4, lambda P: P["geo"]["shape"] == "circle")
-        gl.addWidget(f4)
-        poly = QWidget()
-        pl = QVBoxLayout(poly)
-        pl.setContentsMargins(0, 0, 0, 0)
-        pl.addWidget(QLabel("Vertices x, y (one per line, counter-clockwise):"))
-        m = B.memo("geo.poly")
-        m.setStyleSheet("font-family: Consolas, 'DejaVu Sans Mono', monospace;")
-        m.setFixedHeight(120)
-        pl.addWidget(m)
-        B.show_if(poly, lambda P: P["geo"]["shape"] == "polygon")
-        gl.addWidget(poly)
-        f5 = Form()
-        f5.row("Height H (extrusion in z):", B.num("geo.H"), "[m]")
-        B.show_if(f5, lambda P: int(P["geo"]["dim"]) == 3)
-        gl.addWidget(f5)
-        hole = QWidget()
-        hl = QVBoxLayout(hole)
-        hl.setContentsMargins(0, 0, 0, 0)
-        hl.addWidget(separator())
-        hl.addWidget(B.check("geo.hole.on", "Circular obstacle (hole) in the domain"))
-        f6 = Form()
-        f6.row("Centre x:", B.num("geo.hole.cx"), "[m]")
-        f6.row("Centre y:", B.num("geo.hole.cy"), "[m]")
-        f6.row("Radius:", B.num("geo.hole.r"), "[m]")
-        B.show_if(f6, lambda P: P["geo"]["hole"].get("on"))
-        hl.addWidget(f6)
-        B.show_if(hole, lambda P: P["geo"].get("domain") == "interior")
-        gl.addWidget(hole)
-        L.addWidget(g)
-
-        g, gl = group("Mesh")
-        f = Form()
-        f.row("Element size h:", B.num("geo.h"), "[m]", bold=True)
-        self.nn, self.ne, self.nb, self.fmax = readonly(), readonly(), readonly(), readonly()
-        f.row("Nodes:", self.nn, "[-]")
-        self.el_label = f.row("Elements:", self.ne, "[-]")
-        f.row("Boundary elements:", self.nb, "[-]")
-        f.row("Max. frequency (6 el./λ):", self.fmax, "[Hz]", bold=True)
-        gl.addWidget(f)
-        self.note = note()
-        gl.addWidget(self.note)
-        gl.addWidget(cyan("Mesh", app.remesh))
-        L.addWidget(g)
-        L.addStretch(1)
-
-        g, gl = group("Geometry and mesh")
-        self.cb_edges = QCheckBox("Show mesh edges")
-        self.cb_edges.setChecked(True)
-        self.cb_mark = QCheckBox("Show sources and result points")
-        self.cb_mark.setChecked(True)
-        for cb in (self.cb_edges, self.cb_mark):
-            cb.toggled.connect(self.draw)
-        gl.addWidget(hbox(self.cb_edges, self.cb_mark, stretch_last=True))
-        self.view = MeshView()
-        gl.addWidget(self.view, 1)
-        R.addWidget(g, 1)
-
-    def stats(self):
-        mesh, P = self.app.mesh, self.app.P
-        if mesh is None:
-            for w in (self.nn, self.ne, self.nb, self.fmax):
-                w.setText("–")
-            return
-        ext = P["geo"].get("domain") == "exterior"
-        _, c = ref_props(P["mat"])
-        self.nn.setText("{:,}".format(mesh.nn))
-        self.ne.setText("{:,}".format(mesh.ne))
-        self.el_label.setText("Tetrahedra:" if mesh.dim == 3 else "Triangles:")
-        nb = n_boundary(mesh, ext)
-        self.nb.setText("{:,}".format(nb))
-        self.fmax.setText(fmt(c / (6 * float(P["geo"]["h"])), 4))
-        if ext:
-            self.note.setText("Exterior problem: only the surface (%d boundary elements) is used by the BEM solver; the interior mesh is used for CHIEF points." % nb)
-
-    def draw(self):
-        if self.app.page != "geometry":
-            return
-        self.view.show(self.app.mesh, self.app.P, None, self.cb_edges.isChecked(), self.cb_mark.isChecked())
+from .geometry_page import GeometryPage  # noqa: E402,F401
 
 
 # ====================================================================== Materials
@@ -512,7 +419,7 @@ class BoundariesPage:
         B = self.app.binder
         B.remove_prefix("sources.")
         keys = ["x", "y"] + (["z"] if d3 else [])
-        heads = ["", "Name"] + ["%s [m]" % k for k in keys] + ["Q [%s]" % ("m³/s" if d3 else "m²/s"), ""]
+        heads = ["", "Name"] + ["%s [m]" % k for k in keys] + ["Q [%s]" % ("m²/s" if int(P["geo"]["dim"]) == 2 else "m³/s"), ""]
         t = self.src
         t.clear()
         t.setColumnCount(len(heads))
@@ -760,10 +667,9 @@ class CalculatePage:
         ext = P["geo"].get("domain") == "exterior"
         bad = []
         for p in P["probes"]:
-            x, y = float(p["x"]), float(p["y"])
-            inside = bool(in_poly(x, y, mesh.outer)) and not any(bool(in_poly(x, y, h)) for h in (mesh.holes or []))
-            inz = mesh.dim != 3 or 0 <= float(p.get("z") or 0) <= float(P["geo"]["H"])
-            if (inside and inz) if ext else not (inside and inz):
+            q = [float(p["x"]), float(p["y"]), float(p.get("z") or 0)][:max(mesh.dim, 2)]
+            inside = bool(contains(mesh, [q])[0])
+            if inside if ext else not inside:
                 bad.append(str(p["name"]))
         self.pr_note.setText(((("Inside the body: " if ext else "Outside the fluid domain: ") + ", ".join(bad)) if bad else ""))
         self.pr_note.setVisible(bool(bad))
