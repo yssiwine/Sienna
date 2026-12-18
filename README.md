@@ -2,40 +2,55 @@
 
 Acoustic simulations with the finite element method (FEM) and the boundary element method (BEM), with a desktop user interface in the style of the Sonocat software.
 
-Sienna is a Python program. You get it with `git clone`, keep it up to date with `git pull`, and start it with a double-click on `run_sienna.bat`. You can also build a stand-alone `Sienna.exe` that runs on computers without Python.
+Sienna is a Python program. You get it with `git clone`, install its packages in a `.venv` in the repository folder, start it from PowerShell, and keep it up to date with `git pull`. You can also build a stand-alone `Sienna.exe` that runs on computers without Python.
 
 ![Calculate page with the live response of the 2D room example](docs/calculate.png)
 
 ## Install on Windows (first time)
 
-1. Install **Python 3.10 or newer** from <https://www.python.org/downloads/>. In the first screen of the installer tick **“Add python.exe to PATH”**.
-2. Install **Git** from <https://git-scm.com/download/win> (the default options are fine).
-3. Open a Command Prompt in the folder where you want Sienna, for example `C:\Users\<you>\Documents`, and run:
+You need **Python 3.10 or newer** (<https://www.python.org/downloads/>, tick “Add python.exe to PATH”) and **Git** (<https://git-scm.com/download/win>). In PowerShell, in the folder where you want Sienna:
 
-   ```bat
-   git clone https://github.com/yssiwine/Sienna.git
-   ```
+```powershell
+git clone https://github.com/yssiwine/Sienna.git
+cd Sienna
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+```
 
-4. Open the new `Sienna` folder and double-click **`run_sienna.bat`**.
+If PowerShell refuses to run `Activate.ps1`, allow local scripts once with `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` and try again.
 
-   The first start creates a Python environment in the folder `.venv` and installs the packages from `requirements.txt` (numpy, scipy, matplotlib, PySide6). This takes a few minutes and needs an internet connection. Later starts take a few seconds.
+## Start Sienna
 
-Tip: right-click `run_sienna.bat` → *Send to* → *Desktop (create shortcut)* to start Sienna from the desktop.
+```powershell
+cd Sienna
+.venv\Scripts\Activate.ps1
+python -m sienna
+```
 
 ## Update
 
-Double-click **`update_sienna.bat`**, or in a Command Prompt in the Sienna folder:
-
-```bat
+```powershell
+cd Sienna
 git pull
-run_sienna.bat
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m sienna
 ```
 
-`run_sienna.bat` notices when `requirements.txt` has changed and installs the new packages by itself.
+`pip install -r requirements.txt` only does something when the list of packages has changed, so you can always run it after `git pull`.
 
 ## Build a stand-alone Sienna.exe (optional)
 
-After `run_sienna.bat` has run once, double-click **`build_exe.bat`**. It installs [PyInstaller](https://pyinstaller.org) in `.venv` and writes the program to `dist\Sienna\`. Start `dist\Sienna\Sienna.exe`; to give Sienna to someone else, zip and send the whole `dist\Sienna` folder (Python is not needed on their computer).
+With the `.venv` active:
+
+```powershell
+pip install pyinstaller
+python -m PyInstaller --noconfirm --clean sienna.spec
+```
+
+The program is written to `dist\Sienna\`. Start `dist\Sienna\Sienna.exe`; to give Sienna to someone else, zip and send the whole `dist\Sienna` folder (Python is not needed on their computer).
 
 The same build also runs on GitHub: every version tag (for example `v1.1.0`) attaches `Sienna-windows.zip` to the GitHub release, and you can start a build by hand under **Actions → Python app → Run workflow**.
 
@@ -44,10 +59,11 @@ The same build also runs on GitHub: every version tag (for example `v1.1.0`) att
 ```sh
 git clone https://github.com/yssiwine/Sienna.git
 cd Sienna
-./run_sienna.sh
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python -m sienna
 ```
-
-Or with your own Python environment: `pip install -r requirements.txt` and `python -m sienna`.
 
 ## Workflow
 
@@ -95,10 +111,6 @@ python -m pytest
 ## Repository layout
 
 ```
-run_sienna.bat       start Sienna on Windows (creates .venv on the first start)
-update_sienna.bat    git pull, then start
-build_exe.bat        build dist\Sienna\Sienna.exe with PyInstaller
-run_sienna.sh        start Sienna on Linux / macOS
 requirements.txt     Python packages
 sienna.spec          PyInstaller build description
 sienna/core/         meshing, materials, FEM and BEM solvers (numpy / scipy)
