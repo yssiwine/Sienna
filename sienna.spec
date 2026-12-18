@@ -1,5 +1,5 @@
 # PyInstaller build description for Sienna.  Build with:  pyinstaller sienna.spec
-# (or run build_exe.bat on Windows). The result is dist/Sienna/Sienna.exe.
+# The result is dist/Sienna/Sienna.exe.
 import os
 
 block_cipher = None
