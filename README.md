@@ -28,6 +28,8 @@ cd $HOME\Sienna
 .venv\Scripts\sienna-gui.exe
 ```
 
+If the window does not appear, start Sienna with `.venv\Scripts\sienna.exe` instead: it opens the same program but shows any error in PowerShell. Start-up messages are also written to `%LOCALAPPDATA%\Sienna\sienna.log`.
+
 ## Update
 
 ```powershell
